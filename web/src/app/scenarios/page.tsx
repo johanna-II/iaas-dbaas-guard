@@ -11,21 +11,30 @@ const SCENARIOS = [
 export default function ScenariosPage() {
   return (
     <div className="container-wide space-y-4 py-6">
-      <p className="eyebrow">Scenarios</p>
-      <h1 className="text-3xl">Mock failure modes</h1>
+      <section>
+        <p className="eyebrow">§ Scenarios</p>
+        <h1 className="mt-1 text-3xl md:text-4xl">Mock failure modes</h1>
+        <p className="mt-2 max-w-2xl text-sm text-fg-secondary">
+          Each id is sent as <span className="font-mono text-[13px]">X-Mock-Scenario</span> when the playground runs a cycle.
+        </p>
+      </section>
       <div className="panel overflow-hidden">
-        <table className="w-full text-sm">
+        <div className="panel-header">
+          <h2 className="text-lg">Catalog</h2>
+          <span className="badge-neutral">{SCENARIOS.length} ids</span>
+        </div>
+        <table className="data-table">
           <thead>
-            <tr className="border-b border-line text-left font-mono text-[11px] uppercase text-fg-muted">
-              <th className="px-3 py-2">id</th>
-              <th className="px-3 py-2">expected</th>
+            <tr>
+              <th>id</th>
+              <th>expected</th>
             </tr>
           </thead>
           <tbody>
             {SCENARIOS.map(([id, expected]) => (
-              <tr key={id} className="border-b border-line last:border-0">
-                <td className="px-3 py-2 font-mono">{id}</td>
-                <td className="px-3 py-2">{expected}</td>
+              <tr key={id}>
+                <td className="font-mono text-[13px]">{id}</td>
+                <td>{expected}</td>
               </tr>
             ))}
           </tbody>

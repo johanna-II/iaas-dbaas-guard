@@ -37,67 +37,104 @@ export default function HomePage() {
 
   return (
     <div className="container-wide space-y-4 py-6">
-      <section>
-        <p className="eyebrow">Playground</p>
-        <h1 className="mt-1 text-3xl">IaaS + DBaaS mock bench</h1>
-        <p className="mt-2 max-w-2xl text-sm text-fg-secondary">
-          Create a mock DBaaS instance, wait for STABLE, find the VM, and validate the dependency with the goss
-          tool. Live Docker runs stay on the CLI.
-        </p>
+      <section className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <div>
+          <p className="eyebrow">§ Playground</p>
+          <h1 className="mt-1 text-3xl md:text-4xl">IaaS + DBaaS mock bench</h1>
+          <p className="mt-2 max-w-2xl text-sm text-fg-secondary">
+            Create a mock DBaaS instance, wait for STABLE, find the VM, and validate the dependency with the goss
+            tool. Live Docker runs stay on the CLI.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <span className="badge-neutral">mock</span>
+          <span className="badge-neutral">7 scenarios</span>
+          <span className="badge-neutral">goss</span>
+        </div>
       </section>
 
       <div className="grid gap-4 lg:grid-cols-12">
-        <form onSubmit={onSubmit} className="panel space-y-3 p-4 lg:col-span-5">
-          <label className="block text-xs text-fg-secondary">
-            Engine
-            <select className="field mt-1" value={engine} onChange={(e) => setEngine(e.target.value)}>
-              {ENGINES.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-xs text-fg-secondary">
-            Region
-            <select className="field mt-1" value={region} onChange={(e) => setRegion(e.target.value)}>
-              {REGIONS.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-xs text-fg-secondary">
-            Flavor
-            <select className="field mt-1" value={flavor} onChange={(e) => setFlavor(e.target.value)}>
-              <option>db.small</option>
-              <option>db.medium</option>
-            </select>
-          </label>
-          <label className="block text-xs text-fg-secondary">
-            Scenario
-            <select className="field mt-1" value={scenario} onChange={(e) => setScenario(e.target.value)}>
-              {SCENARIOS.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </select>
-          </label>
-          <button className="btn-primary" type="submit" disabled={busy}>
-            {busy ? 'Running…' : 'Run mock cycle'}
-          </button>
+        <form onSubmit={onSubmit} className="panel lg:col-span-5">
+          <div className="panel-header">
+            <h2 className="text-lg">Run parameters</h2>
+            <span className="font-mono text-[11px] text-fg-muted">POST /api/runs</span>
+          </div>
+          <div className="space-y-3 p-4">
+            <div>
+              <label htmlFor="engine" className="field-label">
+                Engine
+              </label>
+              <select id="engine" className="field" value={engine} onChange={(e) => setEngine(e.target.value)}>
+                {ENGINES.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="region" className="field-label">
+                Region
+              </label>
+              <select id="region" className="field" value={region} onChange={(e) => setRegion(e.target.value)}>
+                {REGIONS.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="flavor" className="field-label">
+                Flavor
+              </label>
+              <select id="flavor" className="field" value={flavor} onChange={(e) => setFlavor(e.target.value)}>
+                <option>db.small</option>
+                <option>db.medium</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="scenario" className="field-label">
+                Scenario
+              </label>
+              <select id="scenario" className="field field-mono" value={scenario} onChange={(e) => setScenario(e.target.value)}>
+                {SCENARIOS.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+            </div>
+            <button className="btn-primary" type="submit" disabled={busy}>
+              {busy ? 'Running…' : 'Run mock cycle'}
+            </button>
+          </div>
         </form>
 
-        <section className="panel p-4 lg:col-span-7">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-xl">Result</h2>
+        <section className="panel lg:col-span-7" aria-labelledby="result-heading">
+          <div className="panel-header">
+            <h2 id="result-heading" className="text-lg">
+              Result
+            </h2>
             <span className={summary === 'pass' ? 'badge-success' : summary === 'fail' ? 'badge-danger' : 'badge-neutral'}>
               {summary}
             </span>
           </div>
-          {error && <p className="text-sm text-danger">{error}</p>}
-          {!result && !error && <p className="text-sm text-fg-muted">Run a scenario to inspect the lifecycle.</p>}
+          {error && (
+            <p className="px-4 py-3 text-sm text-danger" role="alert">
+              {error}
+            </p>
+          )}
+          {!result && !error && (
+            <div className="px-6 py-14 text-center">
+              <p className="font-serif text-xl text-fg">No result yet.</p>
+              <p className="mx-auto mt-2 max-w-sm text-sm text-fg-secondary">
+                Choose an engine, region, and scenario, then run the mock cycle.
+              </p>
+            </div>
+          )}
           {result && (
-            <div className="space-y-3">
+            <div className="space-y-3 p-4">
               <p className="text-sm">
-                status {result.dbaas_status ?? 'n/a'} · vm {result.vm_id ?? 'none'} · goss Failed:{' '}
-                {result.goss_failed ?? 'n/a'}
+                status <span className="font-mono text-[13px]">{result.dbaas_status ?? 'n/a'}</span>
+                {' · '}
+                vm <span className="font-mono text-[13px]">{result.vm_id ?? 'none'}</span>
+                {' · '}
+                goss Failed: <span className="num">{result.goss_failed ?? 'n/a'}</span>
               </p>
               {result.error && <p className="text-sm text-danger">{result.error}</p>}
               <ol className="space-y-1 text-sm">
