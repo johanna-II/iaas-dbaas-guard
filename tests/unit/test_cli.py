@@ -19,6 +19,7 @@ def test_scenarios_command(capsys: pytest.CaptureFixture[str]) -> None:
     out = capsys.readouterr().out
     assert "goss-fail" in out
     assert "quota" in out
+    assert "tempest-fail" in out
 
 
 @pytest.mark.unit
@@ -35,6 +36,9 @@ def test_run_mock_json(capsys: pytest.CaptureFixture[str]) -> None:
     payload = json.loads(capsys.readouterr().out)
     assert payload["ok"] is True
     assert payload["goss_failed"] == 0
+    assert payload["tempest_failed"] == 0
+    assert payload["lanes"]["tempest"]["status"] == "pass"
+    assert payload["lanes"]["goss"]["status"] == "pass"
 
 
 @pytest.mark.unit
@@ -45,3 +49,12 @@ def test_run_provision_fail() -> None:
 @pytest.mark.unit
 def test_oci_rejected() -> None:
     assert main(["run", "--mode", "live", "--target", "oci"]) == 2
+
+
+@pytest.mark.unit
+def test_tempest_preflight(capsys: pytest.CaptureFixture[str]) -> None:
+    code = main(["tempest-preflight"])
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["creates_resources"] is False
+    assert payload["cloud"] is False
+    assert code in {0, 1}

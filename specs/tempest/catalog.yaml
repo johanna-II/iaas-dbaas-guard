@@ -1,0 +1,38 @@
+suite: iaas-dbaas-guard.smoke
+description: >
+  Bounded OpenStack-style control-plane checks for this harness.
+  Full Tempest is not this catalog. Mock mode loads these rows and
+  keys pass or fail off the scenario. The mock simulator does not
+  call the listed HTTP paths. A mock result is not a real Tempest
+  cloud run.
+checks:
+  - id: identity.issue_token
+    title: Identity token
+    service: identity
+    method: POST
+    path: /api/identity/tokens
+    expected: token issued
+  - id: compute.servers_list
+    title: Compute servers list
+    service: compute
+    method: GET
+    path: /api/iaas/instances
+    expected: servers listed
+  - id: network.api_available
+    title: Network API
+    service: network
+    method: GET
+    path: /api/network
+    expected: network api reachable
+  - id: dbaas.engine_catalog
+    title: DBaaS engine catalog
+    service: dbaas
+    method: GET
+    path: /api/engines
+    expected: engines listed
+  - id: control.health
+    title: Control-plane health
+    service: control
+    method: GET
+    path: /health
+    expected: health ok

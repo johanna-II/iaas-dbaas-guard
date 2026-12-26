@@ -239,8 +239,9 @@
     @apply border-b border-line px-3 py-2 text-left font-mono text-[11px] font-medium uppercase tracking-wider text-fg-muted;
   }
 
-  .data-table td {
-    @apply border-b border-line px-3 py-2.5 align-top;
+  .data-table td,
+  .data-table tbody th {
+    @apply border-b border-line px-3 py-2.5 align-top text-left;
   }
 
   .data-table tbody tr:last-child td {

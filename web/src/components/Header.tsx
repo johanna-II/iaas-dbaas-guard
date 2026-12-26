@@ -7,7 +7,7 @@ import { API_BASE, fetchHealth } from '@/lib/api'
 import ThemeToggle from './ThemeToggle'
 
 const NAV = [
-  { href: '/', label: 'Playground' },
+  { href: '/', label: 'Bench' },
   { href: '/scenarios', label: 'Scenarios' },
   { href: '/quality', label: 'Quality' },
   { href: '/api-reference', label: 'API' },
@@ -50,7 +50,7 @@ export default function Header() {
           </span>
           <span className="flex items-baseline gap-2">
             <span className="font-serif text-lg leading-none">DBaaS Guard</span>
-            <span className="hidden font-mono text-[11px] text-fg-muted sm:inline">iaas mock bench</span>
+            <span className="hidden font-mono text-[11px] text-fg-muted sm:inline">Tempest + goss</span>
           </span>
         </Link>
 

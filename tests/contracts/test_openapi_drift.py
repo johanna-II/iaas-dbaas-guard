@@ -123,3 +123,4 @@ def test_spec_mentions_goss_and_dbaas_separately() -> None:
     text = SPEC.read_text(encoding="utf-8")
     assert "goss" in text
     assert "dbaas" in text.lower() or "DBaaS" in text
+    assert "tempest" in text.lower() or "Tempest" in text

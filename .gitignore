@@ -88,6 +88,8 @@ dist/
 .turbo/
 .vercel/
 *.tsbuildinfo
+web/AGENTS.md
+web/next-env.d.ts
 
 # Wrangler
 .wrangler/

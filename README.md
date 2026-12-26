@@ -1,18 +1,43 @@
 # iaas-dbaas-guard
 
-Harness that provisions a DBaaS instance, waits until it is STABLE, finds the dependent IaaS VM, then validates the dependency with the **goss** server-validation tool.
+QA platform for an IaaS VM that depends on a DBaaS instance.
 
-**Names:** `dbaas` is the database service. `goss` is [goss-org/goss](https://github.com/goss-org/goss), the validation tool.
+- **Tempest** tests OpenStack / IaaS APIs and the control plane.
+- **goss** validates the guest VM after the instance and DBaaS dependency exist.
+
+One run story: Tempest API checks, then DBaaS lifecycle, then goss guest checks, then cleanup. The UI reports which lane passed or failed.
+
+**Names:** `dbaas` is the database service. `goss` is [goss-org/goss](https://github.com/goss-org/goss). Tempest is the OpenStack integration test suite.
+
+## Architecture
+
+`run_cycle()` dispatches by mode onto client adapters. Mock mode uses `InProcessClient` or HTTP `GuardClient` against a simulated IaaS/DBaaS control plane. Docker live uses `run_docker_cycle` because the stand-in has Compose, SSH, and real goss, and it is not a DBaaS API. Tempest and goss catalogs are the oracles. Engines are a static table. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+The public web UI and the Cloudflare Worker are mock-only. They do not open SSH, run the goss binary, run the Tempest suite, or call OpenStack.
 
 ## First release
 
 | Mode | What runs |
 |------|-----------|
-| `--mode mock` (default) | In-process IaaS/DBaaS state machine. No cloud, no SSH. |
-| `--mode live --target docker` | Local stand-in: sshd VM + PostgreSQL/MySQL, real goss over SSH, always cleaned up. |
+| `--mode mock` (default) | In-process IaaS/DBaaS state machine. Tempest and goss checks are simulated. A mock Tempest result is labeled mock-simulated and is not a real Tempest cloud run. |
+| `--mode live --target docker` | Local stand-in: sshd VM + PostgreSQL/MySQL, real goss over SSH, always cleaned up. Tempest lane skipped because Docker is a goss stand-in, not OpenStack. |
+| Live Tempest | Documented path. Requires an existing OpenStack cloud and `tempest`. Preflight does not create resources. |
 | OCI | Deferred. This release creates no cloud account or resource. |
 
-The Docker path is a stand-in, not a cloud IaaS API.
+## Technology stack
+
+| Layer | Technologies |
+|-------|----------------|
+| Harness | Python 3.12, requests, PyYAML, paramiko (Docker live SSH) |
+| Local mock API | Flask, flask-cors |
+| Web UI | Next.js 16, React 19, TypeScript, Tailwind CSS v4 |
+| Edge mock API | Cloudflare Workers, Hono, Wrangler |
+| Catalogs | `specs/tempest/catalog.yaml`, `specs/goss/*.yaml`, static engine table |
+| Testing | pytest, pytest-cov, pytest-timeout |
+| Quality | ruff, mypy, ESLint, bandit, detect-secrets |
+| Live stand-in | Docker Compose, PostgreSQL 16, MySQL 8.4, goss over SSH |
+
+Locked versions and the deployed vs local-only map: [docs/STACK.md](docs/STACK.md).
 
 ## Live URLs
 
@@ -30,7 +55,7 @@ $env:PYTHONPATH = "src"   # PowerShell; on bash: export PYTHONPATH=src
 python -m guard run --mode mock
 ```
 
-Expected last lines:
+Expected last lines include both lanes, then:
 
 ```text
 RESULT: PASS  Failed: 0
@@ -49,13 +74,30 @@ Failure scenarios:
 ```bash
 python -m guard run --mode mock --scenario provision-fail
 python -m guard run --mode mock --scenario goss-fail
+python -m guard run --mode mock --scenario tempest-fail
+python -m guard tempest-preflight
 ```
 
 ## Tests
 
+CI (`ci.yml`) runs:
+
 ```bash
-python -m pytest tests/unit tests/integration tests/contracts tests/security --mode mock
+python -m pytest tests/unit tests/integration tests/contracts tests/security tests/performance --mode mock
 ```
+
+| Layer | Path | CI |
+|-------|------|----|
+| Unit | `tests/unit` | Yes, mock |
+| Integration | `tests/integration` | Yes, mock Flask |
+| Contracts | `tests/contracts` | Yes, OpenAPI ↔ Flask/Worker routes |
+| Performance | `tests/performance` | Yes, in-process latency budgets |
+| Security | `tests/security` | Yes (`ci.yml` and `security.yml`) |
+| Live Docker | `tests/live` | Skipped in default CI. Optional `live-docker.yml` runs the CLI stand-in |
+| Web | `web` | Frontend CI: type-check, lint, build. No browser e2e |
+| Worker | `workers/guard-api` | Type-check script only. No behavior tests |
+
+Strategy, oracles, and known gaps: [docs/TEST_STRATEGY.md](docs/TEST_STRATEGY.md). Inventory counts on `/quality` come from the checked-in `web/public/quality.json` snapshot.
 
 ## Docker live
 
@@ -76,10 +118,15 @@ npm install
 npm run dev
 ```
 
-The deployed UI talks to the mock Worker only.
+The deployed UI talks to the mock Worker only. Point a local preview at Flask with `NEXT_PUBLIC_API_URL`.
 
 ## Docs
 
-- [ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- [SCENARIOS.md](docs/SCENARIOS.md)
-- [OpenAPI](docs/openapi/guard-api.yaml)
+| Document | Purpose |
+|----------|---------|
+| [docs/STACK.md](docs/STACK.md) | Runtime map, versions, quality tools, deployed vs local-only |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Mode dispatch, adapters, catalogs, three mock control planes |
+| [docs/TEST_STRATEGY.md](docs/TEST_STRATEGY.md) | Goals, pyramid, CI vs skipped, oracles, `quality.json`, gaps |
+| [docs/SCENARIOS.md](docs/SCENARIOS.md) | Mock scenarios and engine aliases |
+| [docs/TEMPEST.md](docs/TEMPEST.md) | Tempest lane, mock oracle, live preflight |
+| [docs/openapi/guard-api.yaml](docs/openapi/guard-api.yaml) | Mock OpenAPI |

@@ -6,7 +6,7 @@ export default function Footer() {
       <div className="container-wide flex flex-col gap-4 py-8 text-sm text-fg-secondary md:flex-row md:items-center md:justify-between">
         <p className="max-w-xl">
           <span className="font-serif text-base text-fg">IaaS DBaaS Guard.</span>{' '}
-          Mock-only web bench for DBaaS lifecycle and goss dependency checks. Docker live stays on the CLI.
+          Mock-only QA platform: Tempest API checks, then goss guest checks. Stack: Python 3.12 harness, Flask and Worker mock APIs, Next.js UI. Docker live stays on the CLI.
         </p>
         <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <Link href="/scenarios" className="hover:text-fg">
@@ -14,6 +14,9 @@ export default function Footer() {
           </Link>
           <Link href="/quality" className="hover:text-fg">
             Quality
+          </Link>
+          <Link href="/docs" className="hover:text-fg">
+            Docs
           </Link>
           <a
             href="https://github.com/johanna-II/iaas-dbaas-guard"

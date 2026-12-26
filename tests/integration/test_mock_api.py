@@ -26,6 +26,7 @@ def test_scenarios(client) -> None:
     ids = [item["id"] for item in client.get("/api/scenarios").get_json()["scenarios"]]
     assert "goss-fail" in ids
     assert "quota" in ids
+    assert "tempest-fail" in ids
 
 
 @pytest.mark.integration
@@ -81,7 +82,16 @@ def test_goss_validate(client) -> None:
     client.get(f"/api/dbaas/instances/{instance_id}/metadata")
     ok = client.post("/api/goss/validate", json={"instanceId": instance_id})
     assert ok.status_code == 200
-    assert ok.get_json()["failed"] == 0
+    payload = ok.get_json()
+    assert payload["failed"] == 0
+    assert payload["spec"] == "specs/goss/mysql.yaml"
+    assert payload["ssh"] is False
+    assert [item["id"] for item in payload["checks"]] == [
+        "mysql-ping",
+        "mysql-select",
+        "tcp:2222",
+        "sshd",
+    ]
 
 
 @pytest.mark.integration
@@ -95,7 +105,11 @@ def test_goss_fail_scenario(client) -> None:
     client.get(f"/api/dbaas/instances/{instance_id}/metadata")
     client.get(f"/api/dbaas/instances/{instance_id}/metadata")
     failed = client.post("/api/goss/validate", json={"instanceId": instance_id})
-    assert failed.get_json()["failed"] == 1
+    body = failed.get_json()
+    assert body["failed"] == 1
+    assert body["spec"] == "specs/goss/postgres.yaml"
+    failed_ids = [item["id"] for item in body["checks"] if item["status"] == "fail"]
+    assert failed_ids == ["postgres-ready"]
 
 
 @pytest.mark.integration
@@ -145,6 +159,28 @@ def test_run_ok(client) -> None:
     assert response.status_code == 200
     payload = response.get_json()
     assert payload["ok"] is True
+    assert payload["goss_spec"] == "specs/goss/postgres.yaml"
+    assert [step["name"] for step in payload.get("steps") or []] == [
+        "tempest-api",
+        "create-dbaas",
+        "wait-stable",
+        "find-vm",
+        "goss-validate",
+        "cleanup",
+    ]
+    assert [item["id"] for item in payload.get("goss_checks") or []] == [
+        "postgres-ready",
+        "postgres-select",
+        "tcp:2222",
+        "sshd",
+    ]
+    assert payload["lanes"]["tempest"]["status"] == "pass"
+    assert payload["lanes"]["goss"]["status"] == "pass"
+    assert payload["tempest_simulated"] is True
+    assert payload["dbaas_id"]
+    assert payload["vm_id"]
+    assert payload["match_reason"]
+    assert payload["cleaned_up"] is True
     fetched = client.get(f"/api/runs/{payload['runId']}")
     assert fetched.status_code == 200
 
@@ -153,7 +189,54 @@ def test_run_ok(client) -> None:
 def test_run_fail(client) -> None:
     response = client.post("/api/runs", json={"scenario": "goss-fail"})
     assert response.status_code == 409
-    assert response.get_json()["ok"] is False
+    payload = response.get_json()
+    assert payload["ok"] is False
+    assert "postgres-ready" in (payload.get("error") or "")
+    failed_ids = [item["id"] for item in payload.get("goss_checks") or [] if item.get("status") == "fail"]
+    assert failed_ids == ["postgres-ready"]
+    assert payload["cleaned_up"] is True
+    statuses = {step["name"]: step["status"] for step in payload.get("steps") or []}
+    assert statuses.get("tempest-api") == "pass"
+    assert statuses.get("cleanup") == "pass"
+    assert statuses.get("goss-validate") == "fail"
+    assert payload["lanes"]["tempest"]["status"] == "pass"
+    assert payload["lanes"]["goss"]["status"] == "fail"
+
+
+@pytest.mark.integration
+def test_tempest_catalog_and_validate(client) -> None:
+    catalog = client.get("/api/tempest/catalog")
+    assert catalog.status_code == 200
+    ids = [item["id"] for item in catalog.get_json()["checks"]]
+    assert ids[0] == "identity.issue_token"
+    ok = client.post("/api/tempest/validate", json={"scenario": "ok"})
+    assert ok.status_code == 200
+    body = ok.get_json()
+    assert body["failed"] == 0
+    assert body["simulated"] is True
+    assert body["cloud"] is False
+    failed = client.post(
+        "/api/tempest/validate",
+        json={"scenario": "tempest-fail"},
+        headers={"X-Mock-Scenario": "tempest-fail"},
+    )
+    failed_ids = [item["id"] for item in failed.get_json()["checks"] if item["status"] == "fail"]
+    assert failed_ids == ["identity.issue_token"]
+
+
+@pytest.mark.integration
+def test_run_tempest_fail(client) -> None:
+    response = client.post("/api/runs", json={"scenario": "tempest-fail"})
+    assert response.status_code == 409
+    payload = response.get_json()
+    assert payload["ok"] is False
+    assert payload["lanes"]["tempest"]["status"] == "fail"
+    assert payload["lanes"]["goss"]["status"] == "skip"
+    assert "identity.issue_token" in (payload.get("error") or "")
+    assert payload["tempest_simulated"] is True
+    statuses = {step["name"]: step["status"] for step in payload.get("steps") or []}
+    assert statuses.get("create-dbaas") == "skip"
+    assert statuses.get("goss-validate") == "skip"
 
 
 @pytest.mark.integration

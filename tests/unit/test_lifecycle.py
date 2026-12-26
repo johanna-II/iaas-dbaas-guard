@@ -14,6 +14,28 @@ def test_ok_cycle() -> None:
     assert result.cleaned_up
     assert result.dbaas_status == "STABLE"
     assert result.vm_id
+    assert result.goss_spec == "specs/goss/postgres.yaml"
+    assert [item["id"] for item in result.goss_checks] == [
+        "postgres-ready",
+        "postgres-select",
+        "tcp:2222",
+        "sshd",
+    ]
+    assert [step.name for step in result.steps] == [
+        "tempest-api",
+        "create-dbaas",
+        "wait-stable",
+        "find-vm",
+        "goss-validate",
+        "cleanup",
+    ]
+    assert all(step.status == "pass" for step in result.steps)
+    assert result.match_reason
+    assert result.tempest_failed == 0
+    assert result.tempest_simulated is True
+    assert result.lanes["tempest"]["status"] == "pass"
+    assert result.lanes["goss"]["status"] == "pass"
+    assert "not a real Tempest cloud run" in result.tempest_note
 
 
 @pytest.mark.unit
@@ -60,6 +82,12 @@ def test_quota() -> None:
     assert not result.ok
     assert "quota" in (result.error or "")
     assert result.cleaned_up
+    statuses = {step.name: step.status for step in result.steps}
+    assert statuses["tempest-api"] == "pass"
+    assert statuses["create-dbaas"] == "fail"
+    assert statuses["wait-stable"] == "skip"
+    assert statuses["goss-validate"] == "skip"
+    assert result.lanes["goss"]["status"] == "skip"
 
 
 @pytest.mark.unit
@@ -81,6 +109,38 @@ def test_goss_fail() -> None:
     )
     assert not result.ok
     assert result.goss_failed == 1
+    failed = [item["id"] for item in result.goss_checks if item["status"] == "fail"]
+    assert failed == ["postgres-ready"]
+    assert "postgres-ready" in (result.error or "")
+    assert result.cleaned_up
+    statuses = {step.name: step.status for step in result.steps}
+    assert statuses["tempest-api"] == "pass"
+    assert statuses["goss-validate"] == "fail"
+    assert statuses["cleanup"] == "pass"
+    assert result.lanes["tempest"]["status"] == "pass"
+    assert result.lanes["goss"]["status"] == "fail"
+
+
+@pytest.mark.unit
+def test_tempest_fail() -> None:
+    result = run_cycle(
+        RunRequest(scenario="tempest-fail", timeout_s=5, poll_interval_s=0),
+        store=Store(),
+    )
+    assert not result.ok
+    assert result.tempest_failed == 1
+    failed = [item["id"] for item in result.tempest_checks if item["status"] == "fail"]
+    assert failed == ["identity.issue_token"]
+    assert "identity.issue_token" in (result.error or "")
+    assert result.cleaned_up
+    statuses = {step.name: step.status for step in result.steps}
+    assert statuses["tempest-api"] == "fail"
+    assert statuses["create-dbaas"] == "skip"
+    assert statuses["goss-validate"] == "skip"
+    assert statuses["cleanup"] == "skip"
+    assert result.lanes["tempest"]["status"] == "fail"
+    assert result.lanes["goss"]["status"] == "skip"
+    assert result.tempest_simulated is True
 
 
 @pytest.mark.unit

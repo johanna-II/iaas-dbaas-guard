@@ -11,8 +11,11 @@ from pathlib import Path
 
 from guard.exceptions import GossError, GuardError, LiveUnavailable
 from guard.goss_result import parse_goss_output
+from guard.lifecycle import _set_lanes
+from guard.mock_tempest import CONF_REL, SPEC_REL
 from guard.models import RunRequest, RunResult, Step
 from guard.ssh import connect, run_command
+from guard.tempest_live import SKIP_TEMPEST_NOTE, tempest_preflight
 
 ROOT = Path(__file__).resolve().parents[3]
 COMPOSE_FILE = ROOT / "live" / "docker-compose.yml"
@@ -89,16 +92,24 @@ def run_docker_cycle(request: RunRequest, engine_id: str, alias: str, network: s
         network_type=network,
         public_ip="127.0.0.1",
         private_ip="172.18.0.10",
+        tempest_spec=SPEC_REL,
+        tempest_conf=CONF_REL,
+        tempest_mode="skipped",
+        tempest_simulated=False,
+        tempest_note=SKIP_TEMPEST_NOTE,
     )
     if request.target != "docker":
         result.error = "only --target docker is implemented in this release"
+        _set_lanes(result)
         return result
     if not docker_available():
         result.error = "Docker daemon is not available"
         result.steps.append(Step(name="docker", status="fail", detail=result.error))
+        _set_lanes(result)
         return result
     if not COMPOSE_FILE.exists():
         result.error = f"missing compose file {COMPOSE_FILE}"
+        _set_lanes(result)
         return result
 
     runtime = Path(tempfile.mkdtemp(prefix="guard-live-"))
@@ -108,6 +119,18 @@ def run_docker_cycle(request: RunRequest, engine_id: str, alias: str, network: s
     family = "postgresql" if engine_id.startswith("postgres") else "mysql"
     spec_name = "postgres.yaml" if family == "postgresql" else "mysql.yaml"
     started = time.perf_counter()
+    preflight = tempest_preflight()
+    result.steps.append(
+        Step(
+            name="tempest-api",
+            status="skip",
+            detail="Docker live is not an OpenStack control plane",
+            expected="Tempest API checks pass",
+            actual="skipped: live Tempest not executed",
+            elapsed_ms=int((time.perf_counter() - started) * 1000),
+        )
+    )
+    result.tempest_note = str(preflight.get("note") or SKIP_TEMPEST_NOTE)
     try:
         key_path = _generate_keypair(runtime)
         pub = (runtime / "id_ed25519.pub").read_text(encoding="utf-8").strip()
@@ -132,6 +155,9 @@ def run_docker_cycle(request: RunRequest, engine_id: str, alias: str, network: s
         result.dbaas_id = f"docker-{engine_id}"
         result.dbaas_name = f"standin-{engine_id}"
         result.vm_id = "docker-vm"
+        result.goss_spec = f"specs/goss/{spec_name}"
+        result.goss_mode = "live"
+        result.family = family
         result.steps.append(Step(name="wait-stable", status="ok", detail="compose services healthy"))
 
         user = os.environ.get("GUARD_SSH_USER", "guard")
@@ -150,15 +176,31 @@ def run_docker_cycle(request: RunRequest, engine_id: str, alias: str, network: s
                 raise GuardError(f"failed to copy goss spec: {err}")
             code, out, err = run_command(
                 client,
-                "set -a; [ -f /etc/environment ] && . /etc/environment; set +a; goss -g /tmp/goss.yaml validate",
+                "set -a; [ -f /etc/environment ] && . /etc/environment; set +a; goss -g /tmp/goss.yaml -f documentation validate",
                 timeout=60,
             )
             combined = (out + "\n" + err).strip()
             summary = parse_goss_output(combined)
             result.goss_failed = summary.failed
             result.goss_output = summary.raw
+            result.goss_spec = f"specs/goss/{spec_name}"
+            result.goss_mode = "live"
+            result.goss_simulated = False
+            result.goss_checks = [
+                {
+                    "id": item.id,
+                    "title": item.title,
+                    "spec": result.goss_spec,
+                    "expected": item.expected,
+                    "actual": item.actual,
+                    "status": item.status,
+                    "kind": "harness" if item.id in {"tcp:2222", "sshd"} else "dependency",
+                }
+                for item in summary.checks
+            ]
             if summary.failed or code != 0:
-                raise GossError(f"goss Failed: {summary.failed}")
+                failed = ", ".join(summary.failed_ids)
+                raise GossError(f"goss Failed: {summary.failed}" + (f" ({failed})" if failed else ""))
             result.steps.append(Step(name="goss-validate", status="ok", detail="Failed: 0"))
             result.ok = True
         finally:
@@ -179,3 +221,4 @@ def run_docker_cycle(request: RunRequest, engine_id: str, alias: str, network: s
             )
         )
         shutil.rmtree(runtime, ignore_errors=True)
+        _set_lanes(result)

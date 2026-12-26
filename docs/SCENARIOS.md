@@ -2,17 +2,18 @@
 
 Send `X-Mock-Scenario` or `--scenario`.
 
-| ID | DBaaS | VM | goss | Cycle |
-|----|-------|----|------|-------|
-| `ok` | STABLE | found | Failed: 0 | pass |
-| `provision-fail` | FAIL_TO_CREATE | none | skipped | fail |
-| `connect-fail` | FAIL_TO_CONNECT | none | skipped | fail |
-| `slow` | STABLE after extra polls | found | Failed: 0 | pass |
-| `quota` | create HTTP 429 | none | skipped | fail |
-| `iaas-missing` | STABLE | missing | skipped | fail |
-| `goss-fail` | STABLE | found | Failed: 1 | fail |
+| ID | Tempest | DBaaS | VM | goss | Cycle |
+|----|---------|-------|----|------|-------|
+| `ok` | pass | STABLE | found | Failed: 0 | pass |
+| `provision-fail` | pass | FAIL_TO_CREATE | none | skipped | fail |
+| `connect-fail` | pass | FAIL_TO_CONNECT | none | skipped | fail |
+| `slow` | pass | STABLE after extra polls | found | Failed: 0 | pass |
+| `quota` | pass | create HTTP 429 | none | skipped | fail |
+| `iaas-missing` | pass | STABLE | missing | skipped | fail |
+| `goss-fail` | pass | STABLE | found | Failed: 1 (`postgres-ready` or `mysql-ping`) | fail |
+| `tempest-fail` | fail (`identity.issue_token`) | none | none | skipped | fail |
 
-Every cycle attempts cleanup, including failures.
+Every cycle attempts cleanup, including failures. A mock Tempest result is not a real Tempest cloud run.
 
 ## Engine cases
 

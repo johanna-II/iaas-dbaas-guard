@@ -5,3 +5,5 @@ out
 .env
 .env.local
 .vercel
+AGENTS.md
+next-env.d.ts

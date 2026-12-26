@@ -4,8 +4,13 @@ info:
   version: 0.1.0
   description: |
     Mock IaaS and DBaaS state machine for iaas-dbaas-guard.
-    `goss` is the validation tool. `dbaas` is the database service.
-    Live SSH and Docker execution are CLI-only; this API never opens SSH.
+    Tempest is the OpenStack/IaaS API and control-plane lane.
+    `goss` is the guest validation tool. `dbaas` is the database service.
+    Live SSH, Docker, and real Tempest execution are CLI-only.
+    This API never opens SSH and never labels a mock run as a real Tempest cloud run.
+    Send X-Mock-Scenario (or JSON scenario on POST /api/runs) to select a mock path.
+    Mock Tempest and mock goss payloads set simulated: true.
+    Mock Tempest keys catalog rows off the scenario. It does not call POST /api/identity/tokens.
 servers:
   - url: http://127.0.0.1:5000
     description: Local Flask mock
@@ -117,6 +122,32 @@ paths:
           description: VM
         "404":
           description: Not found
+  /api/tempest/catalog:
+    get:
+      summary: List the bounded Tempest scenario catalog
+      responses:
+        "200":
+          description: Catalog
+  /api/tempest/validate:
+    post:
+      summary: Simulate the bounded Tempest catalog keyed by scenario
+      responses:
+        "200":
+          description: Simulated Tempest result with simulated true
+  /api/identity/tokens:
+    post:
+      summary: Standalone mock identity token. tempest-fail returns 401. Mock Tempest validation does not call this path
+      responses:
+        "200":
+          description: Token issued
+        "401":
+          description: Token rejected
+  /api/network:
+    get:
+      summary: Standalone mock network API. Mock Tempest validation does not call this path
+      responses:
+        "200":
+          description: Network API reachable
   /api/goss/validate:
     post:
       summary: Run mock goss validation for a STABLE instance
@@ -127,7 +158,7 @@ paths:
           description: Not ready or VM missing
   /api/runs:
     post:
-      summary: Execute one mock lifecycle cycle
+      summary: Execute one mock cycle of the six-step Tempest rail and goss checks
       responses:
         "200":
           description: Cycle passed

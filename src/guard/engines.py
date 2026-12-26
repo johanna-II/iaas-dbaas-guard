@@ -78,6 +78,7 @@ SCENARIOS = (
     "quota",
     "iaas-missing",
     "goss-fail",
+    "tempest-fail",
 )
 
 

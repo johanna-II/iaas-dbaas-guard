@@ -31,6 +31,10 @@ class GossError(GuardError):
     """goss validation reported one or more failures."""
 
 
+class TempestError(GuardError):
+    """Tempest API or control-plane checks reported one or more failures."""
+
+
 class TimeoutExceeded(GuardError):
     """A wait loop exceeded its deadline."""
 

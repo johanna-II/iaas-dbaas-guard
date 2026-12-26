@@ -87,6 +87,9 @@ class GuardClient:
     def validate_goss(self, instance_id: str) -> dict[str, Any]:
         return self.json("POST", "/api/goss/validate", json={"instanceId": instance_id})
 
+    def validate_tempest(self) -> dict[str, Any]:
+        return self.json("POST", "/api/tempest/validate", json={})
+
     def health(self) -> dict[str, Any]:
         return self.json("GET", "/health")
 

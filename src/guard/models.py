@@ -36,6 +36,8 @@ class Step:
     status: str
     detail: str = ""
     elapsed_ms: int = 0
+    expected: str = ""
+    actual: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -61,6 +63,22 @@ class RunResult:
     private_ip: str | None = None
     goss_failed: int | None = None
     goss_output: str = ""
+    goss_spec: str | None = None
+    goss_mode: str | None = None
+    goss_checks: list[dict[str, Any]] = field(default_factory=list)
+    goss_simulated: bool = False
+    goss_note: str = ""
+    family: str | None = None
+    engine_port: int | None = None
+    match_reason: str | None = None
+    tempest_failed: int | None = None
+    tempest_spec: str | None = None
+    tempest_conf: str | None = None
+    tempest_mode: str | None = None
+    tempest_checks: list[dict[str, Any]] = field(default_factory=list)
+    tempest_simulated: bool = False
+    tempest_note: str = ""
+    lanes: dict[str, Any] = field(default_factory=dict)
     error: str | None = None
     steps: list[Step] = field(default_factory=list)
     cleaned_up: bool = False

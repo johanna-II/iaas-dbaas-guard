@@ -10,7 +10,14 @@ from typing import Any
 from flask import Flask, Response, jsonify, request
 from flask_cors import CORS
 
-from mock_server.catalog import ENGINES, FLAVORS, REGIONS, SCENARIOS, resolve_engine
+from mock_server.catalog import (
+    ENGINES,
+    FLAVORS,
+    REGIONS,
+    SCENARIOS,
+    resolve_engine,
+    scenario_ids,
+)
 from mock_server.store import STORE, Store
 
 SPEC_CANDIDATES = (
@@ -18,7 +25,7 @@ SPEC_CANDIDATES = (
     Path(__file__).resolve().parents[2] / "web" / "public" / "openapi.yaml",
 )
 
-VALID_SCENARIOS = {item["id"] for item in SCENARIOS}
+VALID_SCENARIOS = scenario_ids()
 
 
 def _header(ok: bool, message: str, code: int = 0) -> dict[str, Any]:
@@ -68,6 +75,66 @@ def create_app(store: Store | None = None) -> Flask:
     @app.get("/scenarios")
     def scenarios() -> Any:
         return jsonify({"scenarios": SCENARIOS})
+
+    @app.get("/api/tempest/catalog")
+    def tempest_catalog() -> Any:
+        from guard.mock_tempest import catalog_payload
+
+        return jsonify(catalog_payload())
+
+    @app.post("/api/tempest/validate")
+    def tempest_validate() -> Any:
+        from guard.mock_tempest import simulate_tempest
+
+        simulated = simulate_tempest(scenario=_scenario())
+        failed = int(simulated["failed"])
+        return jsonify(
+            {
+                "header": _header(failed == 0, "SUCCESS" if failed == 0 else "tempest mock failed"),
+                **simulated,
+            }
+        )
+
+    @app.post("/api/identity/tokens")
+    def identity_tokens() -> Any:
+        from guard.mock_tempest import MOCK_TEMPEST_NOTE
+
+        scenario = _scenario()
+        if scenario == "tempest-fail":
+            return (
+                jsonify(
+                    {
+                        "header": _header(False, "token rejected", 401),
+                        "simulated": True,
+                        "cloud": False,
+                        "note": MOCK_TEMPEST_NOTE,
+                    }
+                ),
+                401,
+            )
+        return jsonify(
+            {
+                "header": _header(True, "SUCCESS"),
+                "token": {"id": "mock-token", "expires": "mock"},
+                "simulated": True,
+                "cloud": False,
+                "note": MOCK_TEMPEST_NOTE,
+            }
+        )
+
+    @app.get("/api/network")
+    def network_api() -> Any:
+        from guard.mock_tempest import MOCK_TEMPEST_NOTE
+
+        return jsonify(
+            {
+                "header": _header(True, "SUCCESS"),
+                "networks": [{"id": "mock-net", "name": "Default Network"}],
+                "simulated": True,
+                "cloud": False,
+                "note": MOCK_TEMPEST_NOTE,
+            }
+        )
 
     @app.post("/api/dbaas/instances")
     @app.post("/dbaas/instances")
@@ -145,18 +212,19 @@ def create_app(store: Store | None = None) -> Flask:
             return jsonify({"header": _header(False, "instance is not STABLE", 409)}), 409
         if record.scenario == "iaas-missing" or record.vm_id is None:
             return jsonify({"header": _header(False, "iaas vm missing", 409)}), 409
-        failed = 1 if record.scenario == "goss-fail" else 0
-        output = (
-            f"Command: {record.family} dependency: exit-status: {'1' if failed else '0'}\n"
-            f"Count: 4, Failed: {failed}, Skipped: 0\n"
+        from guard.mock_goss import simulate_goss
+
+        simulated = simulate_goss(
+            family=record.family,
+            scenario=record.scenario,
+            instance_status=record.status,
+            vm_id=record.vm_id,
         )
+        failed = int(simulated["failed"])
         return jsonify(
             {
                 "header": _header(failed == 0, "SUCCESS" if failed == 0 else "goss failed"),
-                "failed": failed,
-                "count": 4,
-                "output": output,
-                "vmId": record.vm_id,
+                **simulated,
             }
         )
 

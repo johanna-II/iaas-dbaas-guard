@@ -1,13 +1,30 @@
-"""Parse goss summary lines."""
+"""Parse goss summary lines and documentation-style check rows."""
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 FAILED_RE = re.compile(r"Failed:\s+(\d+)")
 COUNT_RE = re.compile(r"Count:\s+(\d+)")
 ANSI_RE = re.compile(r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
+CHECK_RE = re.compile(
+    r"^(Command|Port|Process):\s+(.+?):\s+(exit-status|listening|running):\s+(.*)$"
+)
+EXPECTED_RE = re.compile(r"expected:\s+\[([^\]]+)\]")
+FOUND_RE = re.compile(r"found:\s+\[([^\]]+)\]")
+MATCH_RE = re.compile(r"matches expectation:\s+\[([^\]]+)\]")
+
+
+@dataclass(frozen=True)
+class GossCheck:
+    """One parsed goss check row."""
+
+    id: str
+    title: str
+    expected: str
+    actual: str
+    status: str
 
 
 @dataclass(frozen=True)
@@ -17,15 +34,60 @@ class GossSummary:
     count: int
     failed: int
     raw: str
+    checks: tuple[GossCheck, ...] = field(default_factory=tuple)
 
     @property
     def ok(self) -> bool:
         return self.failed == 0
 
+    @property
+    def failed_ids(self) -> tuple[str, ...]:
+        return tuple(item.id for item in self.checks if item.status == "fail")
+
 
 def strip_ansi(text: str) -> str:
     """Remove ANSI escape sequences from SSH output."""
     return ANSI_RE.sub("", text)
+
+
+def _title_for(check_id: str) -> str:
+    titles = {
+        "postgres-ready": "pg_isready",
+        "postgres-select": "SELECT 1",
+        "mysql-ping": "mysqladmin ping",
+        "mysql-select": "SELECT 1",
+    }
+    return titles.get(check_id, check_id)
+
+
+def parse_goss_checks(text: str) -> tuple[GossCheck, ...]:
+    """Parse documentation-style goss check lines when present."""
+    checks: list[GossCheck] = []
+    for raw_line in strip_ansi(text).splitlines():
+        line = raw_line.strip()
+        match = CHECK_RE.match(line)
+        if not match:
+            continue
+        check_id = match.group(2)
+        attr = match.group(3)
+        outcome = match.group(4)
+        expected_match = EXPECTED_RE.search(outcome) or MATCH_RE.search(outcome)
+        found_match = FOUND_RE.search(outcome) or MATCH_RE.search(outcome)
+        expected_token = expected_match.group(1) if expected_match else ""
+        found_token = found_match.group(1) if found_match else ""
+        failed = "doesn't match" in outcome or "does not match" in outcome
+        expected = f"{attr} {expected_token}".strip()
+        actual = f"{attr} {found_token or expected_token}".strip()
+        checks.append(
+            GossCheck(
+                id=check_id,
+                title=_title_for(check_id),
+                expected=expected,
+                actual=actual,
+                status="fail" if failed else "pass",
+            )
+        )
+    return tuple(checks)
 
 
 def parse_goss_output(text: str) -> GossSummary:
@@ -37,4 +99,9 @@ def parse_goss_output(text: str) -> GossSummary:
         raise ValueError("goss output did not contain a Failed: summary")
     failed = int(failed_matches[-1])
     count = int(count_matches[-1]) if count_matches else 0
-    return GossSummary(count=count, failed=failed, raw=cleaned)
+    return GossSummary(
+        count=count,
+        failed=failed,
+        raw=cleaned,
+        checks=parse_goss_checks(cleaned),
+    )

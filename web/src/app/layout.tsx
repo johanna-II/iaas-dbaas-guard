@@ -27,7 +27,7 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: 'IaaS DBaaS Guard',
-  description: 'Mock bench for IaaS VM + DBaaS dependency checks using the goss validation tool.',
+  description: 'QA platform for IaaS/DBaaS: Tempest API checks, then goss guest validation.',
   icons: {
     icon: '/favicon.svg',
   },
