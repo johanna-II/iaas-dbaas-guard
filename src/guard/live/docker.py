@@ -1,0 +1,181 @@
+"""Docker live stand-in: sshd VM + PostgreSQL/MySQL DBaaS + real goss."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+from guard.exceptions import GossError, GuardError, LiveUnavailable
+from guard.goss_result import parse_goss_output
+from guard.models import RunRequest, RunResult, Step
+from guard.ssh import connect, run_command
+
+ROOT = Path(__file__).resolve().parents[3]
+COMPOSE_FILE = ROOT / "live" / "docker-compose.yml"
+SPEC_DIR = ROOT / "specs" / "goss"
+
+
+def docker_available() -> bool:
+    if shutil.which("docker") is None:
+        return False
+    try:
+        probe = subprocess.run(
+            ["docker", "info"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=8,
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        return False
+    return probe.returncode == 0
+
+
+def _run(args: list[str], cwd: Path | None = None, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(args, cwd=cwd, env=env, capture_output=True, text=True, check=False)
+
+
+def _compose(args: list[str], env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    cmd = ["docker", "compose", "-f", str(COMPOSE_FILE), *args]
+    return _run(cmd, cwd=COMPOSE_FILE.parent, env=env)
+
+
+def _generate_keypair(directory: Path) -> Path:
+    key_path = directory / "id_ed25519"
+    generated = _run(
+        [
+            "ssh-keygen",
+            "-t",
+            "ed25519",
+            "-N",
+            "",
+            "-f",
+            str(key_path),
+            "-q",
+        ]
+    )
+    if generated.returncode != 0 or not key_path.exists():
+        raise LiveUnavailable(f"ssh-keygen failed: {generated.stderr}")
+    return key_path
+
+
+def _wait_ssh(host: str, port: int, user: str, key_path: Path, timeout_s: float) -> None:
+    deadline = time.monotonic() + timeout_s
+    last_error = "not attempted"
+    while time.monotonic() < deadline:
+        try:
+            client = connect(host, port, user, key_path, timeout=5)
+            client.close()
+            return
+        except GuardError as exc:
+            last_error = str(exc)
+            time.sleep(1)
+    raise LiveUnavailable(f"sshd stand-in did not become ready: {last_error}")
+
+
+def run_docker_cycle(request: RunRequest, engine_id: str, alias: str, network: str) -> RunResult:
+    result = RunResult(
+        ok=False,
+        mode="live",
+        scenario="ok",
+        engine=engine_id,
+        engine_alias=alias,
+        region=request.region,
+        flavor=request.flavor,
+        network_type=network,
+        public_ip="127.0.0.1",
+        private_ip="172.18.0.10",
+    )
+    if request.target != "docker":
+        result.error = "only --target docker is implemented in this release"
+        return result
+    if not docker_available():
+        result.error = "Docker daemon is not available"
+        result.steps.append(Step(name="docker", status="fail", detail=result.error))
+        return result
+    if not COMPOSE_FILE.exists():
+        result.error = f"missing compose file {COMPOSE_FILE}"
+        return result
+
+    runtime = Path(tempfile.mkdtemp(prefix="guard-live-"))
+    env = os.environ.copy()
+    env["GUARD_RUNTIME_DIR"] = str(runtime)
+    env["COMPOSE_PROJECT_NAME"] = f"guardlive{os.getpid()}"
+    family = "postgresql" if engine_id.startswith("postgres") else "mysql"
+    spec_name = "postgres.yaml" if family == "postgresql" else "mysql.yaml"
+    started = time.perf_counter()
+    try:
+        key_path = _generate_keypair(runtime)
+        pub = (runtime / "id_ed25519.pub").read_text(encoding="utf-8").strip()
+        env["GUARD_SSH_PUBLIC_KEY"] = pub
+        up = _compose(["up", "-d", "--build", "--wait"], env)
+        result.steps.append(
+            Step(
+                name="compose-up",
+                status="ok" if up.returncode == 0 else "fail",
+                detail=(up.stdout + up.stderr)[-500:],
+                elapsed_ms=int((time.perf_counter() - started) * 1000),
+            )
+        )
+        if up.returncode != 0:
+            # Older compose may not support --wait
+            up = _compose(["up", "-d", "--build"], env)
+            if up.returncode != 0:
+                raise LiveUnavailable(up.stderr or up.stdout)
+            time.sleep(8)
+
+        result.dbaas_status = "STABLE"
+        result.dbaas_id = f"docker-{engine_id}"
+        result.dbaas_name = f"standin-{engine_id}"
+        result.vm_id = "docker-vm"
+        result.steps.append(Step(name="wait-stable", status="ok", detail="compose services healthy"))
+
+        user = os.environ.get("GUARD_SSH_USER", "guard")
+        port = int(os.environ.get("GUARD_SSH_PORT", "2222"))
+        _wait_ssh("127.0.0.1", port, user, key_path, timeout_s=max(request.timeout_s, 60))
+        result.steps.append(Step(name="ssh", status="ok", detail=f"guard@127.0.0.1:{port}"))
+
+        client = connect("127.0.0.1", port, user, key_path, timeout=20)
+        try:
+            spec_src = SPEC_DIR / spec_name
+            spec_text = spec_src.read_text(encoding="utf-8")
+            # Write spec on the VM via stdin to avoid scp dependency on Windows.
+            put = f"cat > /tmp/goss.yaml << 'EOF'\n{spec_text}\nEOF"
+            code, _out, err = run_command(client, put, timeout=20)
+            if code != 0:
+                raise GuardError(f"failed to copy goss spec: {err}")
+            code, out, err = run_command(
+                client,
+                "set -a; [ -f /etc/environment ] && . /etc/environment; set +a; goss -g /tmp/goss.yaml validate",
+                timeout=60,
+            )
+            combined = (out + "\n" + err).strip()
+            summary = parse_goss_output(combined)
+            result.goss_failed = summary.failed
+            result.goss_output = summary.raw
+            if summary.failed or code != 0:
+                raise GossError(f"goss Failed: {summary.failed}")
+            result.steps.append(Step(name="goss-validate", status="ok", detail="Failed: 0"))
+            result.ok = True
+        finally:
+            client.close()
+        return result
+    except Exception as exc:  # noqa: BLE001
+        result.error = str(exc)
+        result.steps.append(Step(name="error", status="fail", detail=str(exc)))
+        return result
+    finally:
+        down = _compose(["down", "-v", "--remove-orphans"], env)
+        result.cleaned_up = down.returncode == 0
+        result.steps.append(
+            Step(
+                name="cleanup",
+                status="ok" if result.cleaned_up else "fail",
+                detail=(down.stdout + down.stderr)[-300:],
+            )
+        )
+        shutil.rmtree(runtime, ignore_errors=True)

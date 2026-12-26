@@ -1,0 +1,155 @@
+openapi: 3.0.3
+info:
+  title: iaas-dbaas-guard mock API
+  version: 0.1.0
+  description: |
+    Mock IaaS and DBaaS state machine for iaas-dbaas-guard.
+    `goss` is the validation tool. `dbaas` is the database service.
+    Live SSH and Docker execution are CLI-only; this API never opens SSH.
+servers:
+  - url: http://127.0.0.1:5000
+    description: Local Flask mock
+  - url: https://guard-api.janetheglory.workers.dev
+    description: Cloudflare Worker mock
+paths:
+  /health:
+    get:
+      summary: Liveness
+      responses:
+        "200":
+          description: Service is up
+  /api/health:
+    get:
+      summary: Liveness alias
+      responses:
+        "200":
+          description: Service is up
+  /api/engines:
+    get:
+      summary: List DBaaS engine cases
+      responses:
+        "200":
+          description: Engine catalog
+  /api/scenarios:
+    get:
+      summary: List mock scenarios
+      responses:
+        "200":
+          description: Scenario catalog
+  /api/dbaas/instances:
+    get:
+      summary: List DBaaS instances
+      responses:
+        "200":
+          description: Instance list
+    post:
+      summary: Create a DBaaS instance
+      parameters:
+        - in: header
+          name: X-Mock-Scenario
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Created
+        "400":
+          description: Invalid engine
+        "429":
+          description: Quota exceeded
+  /api/dbaas/instances/{instanceId}:
+    get:
+      summary: Get a DBaaS instance
+      parameters:
+        - in: path
+          name: instanceId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Instance
+        "404":
+          description: Not found
+    delete:
+      summary: Delete a DBaaS instance and its VM
+      parameters:
+        - in: path
+          name: instanceId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deleted
+        "404":
+          description: Not found
+  /api/dbaas/instances/{instanceId}/metadata:
+    get:
+      summary: Poll DBaaS metadata and advance the state machine
+      parameters:
+        - in: path
+          name: instanceId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Metadata
+        "404":
+          description: Not found
+  /api/iaas/instances:
+    get:
+      summary: List IaaS VMs
+      responses:
+        "200":
+          description: VM list
+  /api/iaas/instances/{vmId}:
+    get:
+      summary: Get an IaaS VM
+      parameters:
+        - in: path
+          name: vmId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: VM
+        "404":
+          description: Not found
+  /api/goss/validate:
+    post:
+      summary: Run mock goss validation for a STABLE instance
+      responses:
+        "200":
+          description: Failed 0
+        "409":
+          description: Not ready or VM missing
+  /api/runs:
+    post:
+      summary: Execute one mock lifecycle cycle
+      responses:
+        "200":
+          description: Cycle passed
+        "409":
+          description: Cycle failed
+  /api/runs/{runId}:
+    get:
+      summary: Fetch a stored mock run
+      parameters:
+        - in: path
+          name: runId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Run payload
+        "404":
+          description: Not found
+  /openapi.yaml:
+    get:
+      summary: Published OpenAPI document
+      responses:
+        "200":
+          description: YAML spec

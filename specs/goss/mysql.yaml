@@ -1,0 +1,15 @@
+command:
+  mysql-ping:
+    exec: mysqladmin ping -h mysql -uguard -p"$DBAAS_PASSWORD" --silent
+    exit-status: 0
+    timeout: 15000
+  mysql-select:
+    exec: mysql -h mysql -uguard -p"$DBAAS_PASSWORD" -e "SELECT 1"
+    exit-status: 0
+    timeout: 15000
+port:
+  tcp:2222:
+    listening: true
+process:
+  sshd:
+    running: true

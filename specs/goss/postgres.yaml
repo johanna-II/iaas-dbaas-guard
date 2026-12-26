@@ -1,0 +1,15 @@
+command:
+  postgres-ready:
+    exec: pg_isready -h postgres -p 5432 -U guard -d guard
+    exit-status: 0
+    timeout: 10000
+  postgres-select:
+    exec: PGPASSWORD="$DBAAS_PASSWORD" psql -h postgres -U guard -d guard -c "SELECT 1"
+    exit-status: 0
+    timeout: 10000
+port:
+  tcp:2222:
+    listening: true
+process:
+  sshd:
+    running: true

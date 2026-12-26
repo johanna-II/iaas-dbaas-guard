@@ -1,0 +1,13 @@
+{
+  "generatedAt": "2026-12-26T08:00:00Z",
+  "commit": "local",
+  "totalTests": 139,
+  "layers": [
+    { "key": "unit", "label": "Unit", "path": "tests/unit", "count": 81 },
+    { "key": "integration", "label": "Integration", "path": "tests/integration", "count": 30 },
+    { "key": "contracts", "label": "Contracts", "path": "tests/contracts", "count": 8 },
+    { "key": "performance", "label": "Performance", "path": "tests/performance", "count": 9 },
+    { "key": "security", "label": "Security", "path": "tests/security", "count": 10 },
+    { "key": "live", "label": "Docker live", "path": "tests/live", "count": 1 }
+  ]
+}

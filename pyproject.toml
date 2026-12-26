@@ -1,0 +1,115 @@
+[tool.poetry]
+name = "iaas-dbaas-guard"
+version = "0.1.0"
+description = "IaaS VM + DBaaS dependency harness validated with the goss server-validation tool"
+authors = ["johanna-II <johanna-II@users.noreply.github.com>"]
+readme = "README.md"
+license = "MIT"
+packages = [
+    { include = "guard", from = "src" },
+    { include = "mock_server", from = "src" },
+]
+
+[tool.poetry.dependencies]
+python = "^3.12"
+requests = "^2.32.5"
+flask = "^3.1.2"
+flask-cors = "^6.0.1"
+pyyaml = "^6.0.2"
+paramiko = "^3.5.1"
+
+[tool.poetry.group.dev.dependencies]
+ruff = "^0.17.0"
+mypy = "^1.15.0"
+types-requests = "^2.32.0"
+types-PyYAML = "^6.0.12"
+types-paramiko = "^3.5.0"
+bandit = "^1.8.0"
+pip-audit = "^2.9.0"
+detect-secrets = "^1.5.0"
+
+[tool.poetry.group.test.dependencies]
+pytest = "^8.3.0"
+pytest-cov = "^6.0.0"
+pytest-timeout = "^2.3.1"
+
+[tool.poetry.scripts]
+guard = "guard.cli:main"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+extend-exclude = ["web", "workers"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["guard", "mock_server", "tests"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+explicit_package_bases = true
+namespace_packages = true
+warn_return_any = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_no_return = true
+strict_equality = true
+ignore_missing_imports = true
+show_error_codes = true
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+check_untyped_defs = false
+warn_return_any = false
+no_implicit_optional = false
+
+[[tool.mypy.overrides]]
+module = "mock_server.*"
+disallow_untyped_defs = false
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+pythonpath = ["src"]
+addopts = ["-ra", "--strict-markers"]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+markers = [
+    "unit: unit tests",
+    "integration: integration tests",
+    "contract: contract tests",
+    "performance: performance tests",
+    "security: security tests",
+    "live: docker live tests",
+    "mock_required: tests that require mock mode",
+]
+timeout = 60
+
+[tool.coverage.run]
+source = ["src/guard", "src/mock_server"]
+omit = ["*/tests/*"]
+
+[tool.coverage.report]
+precision = 2
+show_missing = true
+fail_under = 80
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv", "venv", "web", "workers"]
+# B101 asserts in tests; B404/B603/B607 Docker CLI; B507/B601 ephemeral local stand-in SSH.
+skips = ["B101", "B104", "B404", "B507", "B601", "B603", "B607"]
+
+[build-system]
+requires = ["poetry-core>=2.0.0"]
+build-backend = "poetry.core.masonry.api"
