@@ -110,10 +110,10 @@ def test_path_traversal_instance_id(client=None) -> None:
 @pytest.mark.security
 def test_redact_keeps_logs_clean() -> None:
     payload = {
-        "password": "nope",
-        "token": "abcd",
+        "password": "nope",  # pragma: allowlist secret
+        "token": "abcd",  # pragma: allowlist secret
         "engine": "mysql-public",
-    }  # pragma: allowlist secret
+    }
     cleaned = redact(payload)
     assert cleaned["password"] == "[redacted]"
     assert "nope" not in str(cleaned)
