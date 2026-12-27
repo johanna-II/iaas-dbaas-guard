@@ -59,7 +59,7 @@ const SCENARIOS = [
 ]
 
 const MOCK_GOSS_NOTE =
-  'This web run is mock. The Worker does not open SSH and does not run the goss binary. Real goss over SSH is CLI Docker. Check results are evaluated from the engine spec against mock DBaaS and VM state.'
+  'This web run is mock. The Worker does not open SSH and does not run the goss binary. Real goss over SSH is CLI Docker or CLI GCP live. Check results are evaluated from the engine spec against mock DBaaS and VM state.'
 
 const MOCK_TEMPEST_NOTE =
   'This web run is mock. The Worker does not execute the Tempest suite and does not talk to an OpenStack cloud. Mock Tempest loads the bounded catalog and keys pass or fail off the scenario. tempest-fail fails identity.issue_token. The simulator does not call POST /api/identity/tokens. A mock run is not a real Tempest cloud run.'

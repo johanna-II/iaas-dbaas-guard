@@ -1,0 +1,4 @@
+file:
+  /usr/bin/psql:
+    exists: true
+    filetype: symlink

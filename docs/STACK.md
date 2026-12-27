@@ -6,12 +6,13 @@ This file maps runtimes, languages, and quality tools to the versions the repo a
 
 | Runtime | Where it runs | Role |
 |---------|----------------|------|
-| Python CLI (`python -m guard`) | Local / CI | Mock lifecycle, Docker live goss, Tempest preflight |
+| Python CLI (`python -m guard`) | Local / CI | Mock lifecycle, Docker live goss, GCP live goss, Tempest preflight |
 | Flask mock API | Local (`:5000` default; preview often `:5001`) | HTTP mock control plane for `GuardClient` and local web |
 | Python in-process store | Local CLI `--mode mock` with no `--base-url`; Flask `POST /api/runs` | Same Python lifecycle, no HTTP hop |
 | Cloudflare Worker (`workers/guard-api`) | Deployed mock API | Public web backend. Mock only |
 | Next.js web | Vercel and local preview | Mock QA bench. Talks to the Worker (deployed) or Flask (local) |
 | Docker Compose stand-in | Local CLI `--mode live --target docker`; optional `live-docker.yml` | sshd VM + PostgreSQL/MySQL. Real goss over SSH |
+| GCP IaaS guest | Local CLI `--mode live --target gcp` | Existing VM, localhost PostgreSQL, real goss over SSH. VM is not deleted |
 | Live Tempest | Operator path | Preflight only in this release. Needs an existing OpenStack cloud |
 | OCI | Deferred | This release creates no cloud account or resource |
 
@@ -28,7 +29,7 @@ Versions below come from lockfiles unless noted. `requirements.txt` uses lower b
 | Local mock API | Flask | 3.1.3 (`poetry.lock`) |
 | CORS on Flask | flask-cors | 6.0.5 (`poetry.lock`) |
 | Catalogs and goss specs | PyYAML | 6.0.5 (`poetry.lock`) |
-| Docker live SSH | paramiko | 3.5.1 (`poetry.lock`) |
+| Docker / GCP live SSH | paramiko | 3.5.1 (`poetry.lock`) |
 | Web UI | Next.js | 16.5.3 (`web/package-lock.json`; `package.json` `^16.1.1`) |
 | Web UI | React / react-dom | 19.3.1 (`web/package-lock.json`) |
 | Web UI | TypeScript | 6.0.3 (`web/package-lock.json`) |
@@ -62,6 +63,7 @@ Versions below come from lockfiles unless noted. `requirements.txt` uses lower b
 | Flask mock API | No | Yes |
 | Python CLI mock | No | Yes |
 | Docker live goss | No (scheduled workflow is optional and operator-run) | Yes, CLI |
+| GCP live goss | No | Yes, CLI against an existing VM |
 | Live Tempest execution | No | Preflight CLI only in this repo |
 | OCI | No | Deferred |
 
@@ -72,6 +74,7 @@ Versions below come from lockfiles unless noted. `requirements.txt` uses lower b
 | `specs/tempest/catalog.yaml` | Bounded Tempest-style rows. Mock evaluation keys off the scenario |
 | `specs/tempest/tempest.conf` | Config template. Credentials stay in the environment |
 | `specs/goss/postgres.yaml`, `specs/goss/mysql.yaml` | Real goss files. Docker live executes them. Mock goss loads the same checks and evaluates them against mock DBaaS/VM state |
+| `specs/goss/gcp-postgres.yaml`, `specs/goss/gcp-include.yaml` | GCP live goss files. All resource types, localhost PostgreSQL, `gossfile` include |
 | Engine table in `src/guard/engines.py` | Static list of five engine IDs plus legacy aliases |
 
 There is no plugin marketplace. Engines, scenarios, Tempest rows, and goss checks are static tables and YAML catalogs.

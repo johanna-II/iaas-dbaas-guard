@@ -50,7 +50,7 @@ def validate_request_fields(
         raise ConfigError(f"unknown networkType {network_type!r}")
     if mode not in {"mock", "live"}:
         raise ConfigError(f"unknown mode {mode!r}")
-    if mode == "live" and target not in {"docker", "oci"}:
-        raise ConfigError("live mode requires --target docker (oci is deferred)")
+    if mode == "live" and target not in {"docker", "gcp", "oci"}:
+        raise ConfigError("live mode requires --target docker or --target gcp (oci is deferred)")
     if target == "oci":
-        raise ConfigError("OCI live is deferred; use --mode live --target docker")
+        raise ConfigError("OCI live is deferred; use --mode live --target docker or --target gcp")

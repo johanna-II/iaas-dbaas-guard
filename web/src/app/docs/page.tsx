@@ -15,7 +15,7 @@ const LAYERS = [
   ['Contracts', 'tests/contracts', 'pytest', 'OpenAPI paths exist on Flask and the Worker; public spec matches docs'],
   ['Performance', 'tests/performance', 'pytest', 'In-process Flask latency budgets for health, create, poll, and runs'],
   ['Security', 'tests/security', 'pytest', 'PEM/secret scans, redaction, rejected bad engine strings'],
-  ['Live', 'tests/live', 'pytest + Docker', 'Docker live postgres cycle. Default CI skips this layer'],
+  ['Live', 'tests/live', 'pytest + Docker/GCP', 'Docker live postgres cycle, plus GCP live when SSH settings exist. Default CI skips this layer'],
 ] as const
 
 const STACK = [
@@ -30,6 +30,7 @@ const STACK = [
 const MODES = [
   ['Mock', 'CLI, Flask, Worker, web', 'Simulated IaaS/DBaaS state. Tempest catalog keyed by scenario. Goss spec evaluated against mock state. Labeled mock-simulated.'],
   ['Docker live', 'CLI --mode live --target docker', 'sshd VM plus PostgreSQL or MySQL. Real goss over SSH. Tempest skipped. Docker is a goss stand-in.'],
+  ['GCP live', 'CLI --mode live --target gcp', 'Existing IaaS VM. Localhost PostgreSQL stand-in. Real goss over SSH covering every resource type. serve stays on localhost. Tempest skipped. Cleanup leaves the VM running. The public UI shows a recorded sample with VM names masked on Quality.'],
   ['Live Tempest', 'CLI tempest-preflight', 'Reports whether a tempest binary and OS_* credentials exist. Does not start Tempest or create resources.'],
   ['OCI', 'Deferred', 'This release creates no cloud account or resource.'],
 ] as const
@@ -77,13 +78,19 @@ export default function DocsPage() {
           <p className="mt-3 max-w-2xl text-sm text-fg-secondary">
             This project is a QA platform for an IaaS VM that depends on a DBaaS instance. Tempest covers the API and
             control plane. goss covers the guest after the dependency exists. The interesting part is how those lanes are
-            pinned down: catalogs as oracles, a six-step rail, and honesty labels on every mock result.
+            pinned down: catalogs as oracles, a six-step rail, and honesty labels on every mock result. The Server Pre-QA
+            strategy, suites, pass criteria, and referenced quality rules are on the{' '}
+            <Link href="/quality" className="link">
+              Quality
+            </Link>{' '}
+            page.
           </p>
         </header>
 
         <Section id="strategy" index={1} title="Test strategy">
           <p className="mb-4 text-sm text-fg-secondary">
-            Six pytest layers, each answering a different question. Collected counts live on the{' '}
+            Six pytest layers, each answering a different question about the harness. The Server Pre-QA strategy and
+            collected counts live on the{' '}
             <Link href="/quality" className="link">
               Quality
             </Link>{' '}
@@ -126,7 +133,9 @@ export default function DocsPage() {
               <strong className="text-fg">goss specs</strong>:{' '}
               <span className="font-mono text-[13px]">specs/goss/postgres.yaml</span> and{' '}
               <span className="font-mono text-[13px]">mysql.yaml</span>. Mock goss evaluates those checks against mock
-              DBaaS and VM state. Docker live runs the same files with the real goss binary.
+              DBaaS and VM state. Docker live runs the same files with the real goss binary. GCP live runs{' '}
+              <span className="font-mono text-[13px]">specs/goss/gcp-postgres.yaml</span> and a{' '}
+              <span className="font-mono text-[13px]">gossfile</span> include.
             </li>
             <li>
               <strong className="text-fg">Engine table</strong>: five static IDs plus legacy aliases in{' '}
@@ -151,6 +160,7 @@ CLI mock:  run_cycle() ── InProcessClient ── Python Store
                       └─ GuardClient ────── Flask or Worker HTTP
 
 CLI live:  run_cycle() ── run_docker_cycle ── Compose + SSH + goss
+                      └─ run_gcp_cycle ──── existing VM + SSH + goss
                                            Tempest skipped`}</pre>
           <ul className="mt-4 space-y-1.5 text-sm text-fg-secondary">
             <li>
@@ -160,7 +170,8 @@ CLI live:  run_cycle() ── run_docker_cycle ── Compose + SSH + goss
               Mock rail: tempest-api → create-dbaas → wait-stable → find-vm → goss-validate → cleanup.
             </li>
             <li>
-              Docker live uses its own adapter. Compose, SSH, and real goss do not fit the mock DBaaS state machine.
+              Docker live and GCP live use their own adapters. Compose or an existing VM, SSH, and real goss do not fit
+              the mock DBaaS state machine.
             </li>
             <li>
               Three mock control planes exist: Python in-process, Flask HTTP, and Worker TypeScript. Route contracts are
@@ -224,6 +235,13 @@ CLI live:  run_cycle() ── run_docker_cycle ── Compose + SSH + goss
             <li>A mock Tempest result is labeled mock-simulated and is not a real Tempest cloud run.</li>
             <li>Mock goss is labeled mock-simulated and is not real goss over SSH.</li>
             <li>
+              The recorded GCP live goss sample, with VM names masked, is on the{' '}
+              <Link href="/quality#live-sample-heading" className="link">
+                Quality
+              </Link>{' '}
+              page. The public UI does not open SSH.
+            </li>
+            <li>
               Standalone mock endpoints <span className="font-mono text-[13px]">POST /api/identity/tokens</span> and{' '}
               <span className="font-mono text-[13px]">GET /api/network</span> exist. Mock Tempest validation keys off the
               scenario and does not call those paths.
@@ -257,6 +275,11 @@ npm run dev
 
 # Docker live goss stand-in
 python -m guard run --mode live --target docker --engine postgres-public
+
+# GCP live guest sample (existing VM)
+$env:GUARD_GCP_HOST = "<vm-external-ip>"
+$env:GUARD_GCP_USER = "<ssh-user>"
+python -m guard run --mode live --target gcp --engine postgres-public --timeout 180
 python -m guard tempest-preflight`}</pre>
           <p className="mt-4 text-sm text-fg-secondary">
             Source:{' '}

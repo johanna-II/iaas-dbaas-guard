@@ -25,7 +25,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     run = sub.add_parser("run", help="Run one lifecycle cycle")
     run.add_argument("--mode", choices=("mock", "live"), default="mock")
-    run.add_argument("--target", choices=("docker", "oci"), default=None)
+    run.add_argument("--target", choices=("docker", "gcp", "oci"), default=None)
     run.add_argument("--engine", default="postgres-public")
     run.add_argument("--region", default="kr")
     run.add_argument("--flavor", default="db.small")

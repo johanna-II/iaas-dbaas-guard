@@ -1,0 +1,443 @@
+{
+  "recordedAt": "2026-12-27T06:18:19Z",
+  "source": "CLI --mode live --target gcp --engine postgres-public",
+  "note": "Recorded CLI sample. The public UI did not open SSH and did not run this cycle. VM and template names are masked. The catalog covers every goss resource type, including a gossfile include. validate/add/autoadd/render ran on the guest. goss serve bound to localhost only. Tempest was skipped. PostgreSQL listened on localhost. Cleanup left the VM running. Guest baseline checks cover OS release, package consistency, failed services, and NTP synchronization.",
+  "ok": true,
+  "mode": "live",
+  "engine": "postgres-public",
+  "vm_id": "iaas-guest-sample",
+  "dbaas_id": "gcp-selfhosted-postgres",
+  "dbaas_name": "localhost-postgres",
+  "dbaas_status": "STABLE",
+  "private_ip": "127.0.0.1",
+  "goss_failed": 0,
+  "goss_spec": "specs/goss/gcp-postgres.yaml",
+  "goss_mode": "live",
+  "goss_simulated": false,
+  "goss_output": "Command: image-os-release: exit-status: matches expectation: 0\nDNS: localhost: resolvable: matches expectation: true\nAddr: tcp://localhost:22: reachable: matches expectation: true\nCommand: image-packages: exit-status: matches expectation: 0\nAddr: tcp://127.0.0.1:5432: reachable: matches expectation: true\nPackage: postgresql: installed: matches expectation: true\nCommand: image-services: exit-status: matches expectation: 0\nPackage: postgresql-client: installed: matches expectation: true\nFile: /usr/local/bin/goss: exists: matches expectation: true\nFile: /usr/local/bin/goss: mode: matches expectation: \"0755\"\nFile: /usr/local/bin/goss: owner: matches expectation: \"root\"\nFile: /usr/local/bin/goss: group: matches expectation: \"root\"\nFile: /usr/local/bin/goss: filetype: matches expectation: \"file\"\nPackage: curl: installed: matches expectation: true\nFile: /usr/bin/psql: exists: matches expectation: true\nFile: /usr/bin/psql: filetype: matches expectation: \"symlink\"\nFile: /etc/postgresql: exists: matches expectation: true\nFile: /etc/postgresql: filetype: matches expectation: \"directory\"\nFile: /etc/ssh/sshd_config: exists: matches expectation: true\nFile: /etc/ssh/sshd_config: filetype: matches expectation: \"file\"\nProcess: sshd: running: matches expectation: true\nUser: root: exists: matches expectation: true\nUser: root: uid: matches expectation: 0\nProcess: postgres: running: matches expectation: true\nUser: postgres: exists: matches expectation: true\nUser: postgres: home: matches expectation: \"/var/lib/postgresql\"\nUser: postgres: shell: matches expectation: \"/bin/bash\"\nPort: tcp:5432: listening: matches expectation: true\nPort: tcp:22: listening: matches expectation: true\nGroup: postgres: exists: matches expectation: true\nKernelParam: kernel.ostype: value: matches expectation: \"Linux\"\nInterface: lo: exists: matches expectation: true\nInterface: lo: addrs: matches expectation: [\"127.0.0.1/8\"]\nInterface: ens4: exists: matches expectation: true\nMount: /: exists: matches expectation: true\nMount: /: filesystem: matches expectation: \"ext4\"\nService: postgresql: enabled: matches expectation: true\nService: postgresql: running: matches expectation: true\nPackage: openssh-server: installed: matches expectation: true\nService: ssh: enabled: matches expectation: true\nService: ssh: running: matches expectation: true\nCommand: ntp-synchronized: exit-status: matches expectation: 0\nCommand: ntp-enabled: exit-status: matches expectation: 0\nCommand: postgres-ready: exit-status: matches expectation: 0\nCommand: postgres-select: exit-status: matches expectation: 0\nHTTP: https://deb.debian.org: status: matches expectation: 200\n\n\nTotal Duration: 0.411s\nCount: 46, Failed: 0, Skipped: 0",
+  "goss_checks": [
+    {
+      "id": "Command:image-os-release:exit-status",
+      "title": "OS release identified",
+      "expected": "exit-status 0",
+      "actual": "exit-status 0",
+      "status": "pass",
+      "kind": "baseline"
+    },
+    {
+      "id": "DNS:localhost:resolvable",
+      "title": "localhost resolvable",
+      "expected": "resolvable true",
+      "actual": "resolvable true",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "Addr:tcp://localhost:22:reachable",
+      "title": "tcp://localhost:22 reachable",
+      "expected": "reachable true",
+      "actual": "reachable true",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "Command:image-packages:exit-status",
+      "title": "Package database consistent",
+      "expected": "exit-status 0",
+      "actual": "exit-status 0",
+      "status": "pass",
+      "kind": "baseline"
+    },
+    {
+      "id": "Addr:tcp://127.0.0.1:5432:reachable",
+      "title": "tcp://127.0.0.1:5432 reachable",
+      "expected": "reachable true",
+      "actual": "reachable true",
+      "status": "pass",
+      "kind": "dependency"
+    },
+    {
+      "id": "Package:postgresql:installed",
+      "title": "postgresql installed",
+      "expected": "installed true",
+      "actual": "installed true",
+      "status": "pass",
+      "kind": "dependency"
+    },
+    {
+      "id": "Command:image-services:exit-status",
+      "title": "No failed system services",
+      "expected": "exit-status 0",
+      "actual": "exit-status 0",
+      "status": "pass",
+      "kind": "baseline"
+    },
+    {
+      "id": "Package:postgresql-client:installed",
+      "title": "postgresql-client installed",
+      "expected": "installed true",
+      "actual": "installed true",
+      "status": "pass",
+      "kind": "dependency"
+    },
+    {
+      "id": "File:/usr/local/bin/goss:exists",
+      "title": "/usr/local/bin/goss exists",
+      "expected": "exists true",
+      "actual": "exists true",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "File:/usr/local/bin/goss:mode",
+      "title": "/usr/local/bin/goss mode",
+      "expected": "mode 0755",
+      "actual": "mode 0755",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "File:/usr/local/bin/goss:owner",
+      "title": "/usr/local/bin/goss owner",
+      "expected": "owner root",
+      "actual": "owner root",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "File:/usr/local/bin/goss:group",
+      "title": "/usr/local/bin/goss group",
+      "expected": "group root",
+      "actual": "group root",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "File:/usr/local/bin/goss:filetype",
+      "title": "/usr/local/bin/goss filetype",
+      "expected": "filetype file",
+      "actual": "filetype file",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "Package:curl:installed",
+      "title": "curl installed",
+      "expected": "installed true",
+      "actual": "installed true",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "File:/usr/bin/psql:exists",
+      "title": "/usr/bin/psql exists",
+      "expected": "exists true",
+      "actual": "exists true",
+      "status": "pass",
+      "kind": "dependency"
+    },
+    {
+      "id": "File:/usr/bin/psql:filetype",
+      "title": "/usr/bin/psql filetype",
+      "expected": "filetype symlink",
+      "actual": "filetype symlink",
+      "status": "pass",
+      "kind": "dependency"
+    },
+    {
+      "id": "File:/etc/postgresql:exists",
+      "title": "/etc/postgresql exists",
+      "expected": "exists true",
+      "actual": "exists true",
+      "status": "pass",
+      "kind": "dependency"
+    },
+    {
+      "id": "File:/etc/postgresql:filetype",
+      "title": "/etc/postgresql filetype",
+      "expected": "filetype directory",
+      "actual": "filetype directory",
+      "status": "pass",
+      "kind": "dependency"
+    },
+    {
+      "id": "File:/etc/ssh/sshd_config:exists",
+      "title": "/etc/ssh/sshd_config exists",
+      "expected": "exists true",
+      "actual": "exists true",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "File:/etc/ssh/sshd_config:filetype",
+      "title": "/etc/ssh/sshd_config filetype",
+      "expected": "filetype file",
+      "actual": "filetype file",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "Process:sshd:running",
+      "title": "sshd running",
+      "expected": "running true",
+      "actual": "running true",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "User:root:exists",
+      "title": "root exists",
+      "expected": "exists true",
+      "actual": "exists true",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "User:root:uid",
+      "title": "root uid",
+      "expected": "uid 0",
+      "actual": "uid 0",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "Process:postgres:running",
+      "title": "postgres running",
+      "expected": "running true",
+      "actual": "running true",
+      "status": "pass",
+      "kind": "dependency"
+    },
+    {
+      "id": "User:postgres:exists",
+      "title": "postgres exists",
+      "expected": "exists true",
+      "actual": "exists true",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "User:postgres:home",
+      "title": "postgres home",
+      "expected": "home /var/lib/postgresql",
+      "actual": "home /var/lib/postgresql",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "User:postgres:shell",
+      "title": "postgres shell",
+      "expected": "shell /bin/bash",
+      "actual": "shell /bin/bash",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "Port:tcp:5432:listening",
+      "title": "tcp:5432 listening",
+      "expected": "listening true",
+      "actual": "listening true",
+      "status": "pass",
+      "kind": "dependency"
+    },
+    {
+      "id": "Port:tcp:22:listening",
+      "title": "tcp:22 listening",
+      "expected": "listening true",
+      "actual": "listening true",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "Group:postgres:exists",
+      "title": "postgres exists",
+      "expected": "exists true",
+      "actual": "exists true",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "KernelParam:kernel.ostype:value",
+      "title": "kernel.ostype value",
+      "expected": "value Linux",
+      "actual": "value Linux",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "Interface:lo:exists",
+      "title": "lo exists",
+      "expected": "exists true",
+      "actual": "exists true",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "Interface:lo:addrs",
+      "title": "lo addrs",
+      "expected": "addrs 127.0.0.1/8",
+      "actual": "addrs 127.0.0.1/8",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "Interface:ens4:exists",
+      "title": "ens4 exists",
+      "expected": "exists true",
+      "actual": "exists true",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "Mount:/:exists",
+      "title": "/ exists",
+      "expected": "exists true",
+      "actual": "exists true",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "Mount:/:filesystem",
+      "title": "/ filesystem",
+      "expected": "filesystem ext4",
+      "actual": "filesystem ext4",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "Service:postgresql:enabled",
+      "title": "postgresql enabled",
+      "expected": "enabled true",
+      "actual": "enabled true",
+      "status": "pass",
+      "kind": "dependency"
+    },
+    {
+      "id": "Service:postgresql:running",
+      "title": "postgresql running",
+      "expected": "running true",
+      "actual": "running true",
+      "status": "pass",
+      "kind": "dependency"
+    },
+    {
+      "id": "Package:openssh-server:installed",
+      "title": "openssh-server installed",
+      "expected": "installed true",
+      "actual": "installed true",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "Service:ssh:enabled",
+      "title": "ssh enabled",
+      "expected": "enabled true",
+      "actual": "enabled true",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "Service:ssh:running",
+      "title": "ssh running",
+      "expected": "running true",
+      "actual": "running true",
+      "status": "pass",
+      "kind": "harness"
+    },
+    {
+      "id": "Command:ntp-synchronized:exit-status",
+      "title": "Clock synchronized",
+      "expected": "exit-status 0",
+      "actual": "exit-status 0",
+      "status": "pass",
+      "kind": "baseline"
+    },
+    {
+      "id": "Command:ntp-enabled:exit-status",
+      "title": "NTP enabled",
+      "expected": "exit-status 0",
+      "actual": "exit-status 0",
+      "status": "pass",
+      "kind": "baseline"
+    },
+    {
+      "id": "Command:postgres-ready:exit-status",
+      "title": "pg_isready",
+      "expected": "exit-status 0",
+      "actual": "exit-status 0",
+      "status": "pass",
+      "kind": "dependency"
+    },
+    {
+      "id": "Command:postgres-select:exit-status",
+      "title": "SELECT 1",
+      "expected": "exit-status 0",
+      "actual": "exit-status 0",
+      "status": "pass",
+      "kind": "dependency"
+    },
+    {
+      "id": "HTTP:https://deb.debian.org:status",
+      "title": "https://deb.debian.org status",
+      "expected": "status 200",
+      "actual": "status 200",
+      "status": "pass",
+      "kind": "harness"
+    }
+  ],
+  "tempest_mode": "skipped",
+  "lanes": {
+    "tempest": {
+      "status": "skip",
+      "mode": "skipped"
+    },
+    "goss": {
+      "status": "pass",
+      "mode": "live",
+      "failed": 0
+    }
+  },
+  "cleaned_up": true,
+  "steps": [
+    {
+      "name": "tempest-api",
+      "status": "skip",
+      "detail": "GCP live is not an OpenStack control plane"
+    },
+    {
+      "name": "ssh",
+      "status": "ok",
+      "detail": "SSH to existing GCP IaaS VM"
+    },
+    {
+      "name": "bootstrap",
+      "status": "ok",
+      "detail": "postgresql localhost and goss ready"
+    },
+    {
+      "name": "wait-stable",
+      "status": "ok",
+      "detail": "localhost postgres accepting connections"
+    },
+    {
+      "name": "find-vm",
+      "status": "ok",
+      "detail": "iaas-guest-sample"
+    },
+    {
+      "name": "goss-validate",
+      "status": "ok",
+      "detail": "Failed: 0; 46 checks"
+    },
+    {
+      "name": "goss-cli",
+      "status": "ok",
+      "detail": "render/add/autoadd/serve localhost"
+    },
+    {
+      "name": "cleanup",
+      "status": "ok",
+      "detail": "temp files removed; VM left running"
+    }
+  ]
+}

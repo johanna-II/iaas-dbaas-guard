@@ -1,0 +1,112 @@
+# GCP live catalog. Covers every goss resource type the CLI can add.
+# PostgreSQL stays on localhost. Do not put VM names, users, or addresses here.
+command:
+  postgres-ready:
+    exec: pg_isready -h 127.0.0.1 -p 5432 -U guard -d guard
+    exit-status: 0
+    timeout: 10000
+  postgres-select:
+    exec: PGPASSWORD="$DBAAS_PASSWORD" psql -h 127.0.0.1 -U guard -d guard -c "SELECT 1"
+    exit-status: 0
+    timeout: 10000
+  # Guest baseline for Server Pre-QA. These checks read state and repair nothing.
+  image-os-release:
+    exec: 'test -s /etc/os-release && . /etc/os-release && test -n "$ID" && test -n "$VERSION_ID"'
+    exit-status: 0
+    timeout: 10000
+  image-packages:
+    exec: 'awk ''/^Status: / { n++; if ($3 != "ok" || ($4 != "installed" && $4 != "config-files" && $4 != "not-installed")) bad=1 } END { exit (bad || n == 0) }'' /var/lib/dpkg/status'
+    exit-status: 0
+    timeout: 30000
+  image-services:
+    exec: 'out=$(systemctl --failed --no-legend --plain) && test -z "$out"'
+    exit-status: 0
+    timeout: 10000
+  ntp-enabled:
+    exec: 'test "$(timedatectl show -p NTP --value)" = yes'
+    exit-status: 0
+    timeout: 10000
+  ntp-synchronized:
+    exec: 'test "$(timedatectl show -p NTPSynchronized --value)" = yes'
+    exit-status: 0
+    timeout: 10000
+port:
+  tcp:22:
+    listening: true
+  tcp:5432:
+    listening: true
+process:
+  sshd:
+    running: true
+  postgres:
+    running: true
+package:
+  postgresql:
+    installed: true
+  postgresql-client:
+    installed: true
+  openssh-server:
+    installed: true
+  curl:
+    installed: true
+service:
+  ssh:
+    enabled: true
+    running: true
+  postgresql:
+    enabled: true
+    running: true
+user:
+  postgres:
+    exists: true
+    home: /var/lib/postgresql
+    shell: /bin/bash
+  root:
+    exists: true
+    uid: 0
+group:
+  postgres:
+    exists: true
+file:
+  /usr/local/bin/goss:
+    exists: true
+    mode: "0755"
+    owner: root
+    group: root
+    filetype: file
+  /etc/ssh/sshd_config:
+    exists: true
+    filetype: file
+  /etc/postgresql:
+    exists: true
+    filetype: directory
+addr:
+  tcp://127.0.0.1:5432:
+    reachable: true
+    timeout: 500
+  tcp://localhost:22:
+    reachable: true
+    timeout: 500
+dns:
+  localhost:
+    resolvable: true
+http:
+  https://deb.debian.org:
+    status: 200
+    timeout: 8000
+interface:
+  lo:
+    exists: true
+    addrs:
+      - 127.0.0.1/8
+  ens4:
+    exists: true
+mount:
+  /:
+    exists: true
+    filesystem: ext4
+kernel-param:
+  kernel.ostype:
+    value: Linux
+gossfile:
+  /tmp/guard-goss-include.yaml: {}

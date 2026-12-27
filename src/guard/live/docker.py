@@ -176,7 +176,7 @@ def run_docker_cycle(request: RunRequest, engine_id: str, alias: str, network: s
                 raise GuardError(f"failed to copy goss spec: {err}")
             code, out, err = run_command(
                 client,
-                "set -a; [ -f /etc/environment ] && . /etc/environment; set +a; goss -g /tmp/goss.yaml -f documentation validate",
+                "set -a; [ -f /etc/environment ] && . /etc/environment; set +a; goss -g /tmp/goss.yaml validate -f documentation",
                 timeout=60,
             )
             combined = (out + "\n" + err).strip()

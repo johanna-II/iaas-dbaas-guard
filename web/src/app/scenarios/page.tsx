@@ -79,7 +79,8 @@ export default function ScenariosPage() {
           <h1 className="mt-1 text-3xl md:text-4xl">Runnable failure modes</h1>
           <p className="mt-2 max-w-2xl text-sm text-fg-secondary">
             Each scenario posts to the mock API with postgres-public. One run shows the Tempest lane, then the goss lane,
-            then cleanup. The Worker does not execute real Tempest or open SSH.
+            then cleanup. Bench runs the ok cycle with a chosen engine. The Worker does not execute real Tempest or open
+            SSH.
           </p>
         </div>
         <button
@@ -107,13 +108,25 @@ export default function ScenariosPage() {
             <caption className="sr-only">Mock scenarios with expected stop, expected end state, and last run result</caption>
             <thead>
               <tr>
-                <th scope="col">id</th>
-                <th scope="col">expected stop</th>
+                <th scope="col" className="whitespace-nowrap">
+                  id
+                </th>
+                <th scope="col" className="whitespace-nowrap">
+                  expected stop
+                </th>
                 <th scope="col">expected end state</th>
-                <th scope="col">Tempest</th>
-                <th scope="col">goss</th>
-                <th scope="col">last result</th>
-                <th scope="col">action</th>
+                <th scope="col" className="whitespace-nowrap">
+                  Tempest
+                </th>
+                <th scope="col" className="whitespace-nowrap">
+                  goss
+                </th>
+                <th scope="col" className="whitespace-nowrap">
+                  last result
+                </th>
+                <th scope="col" className="whitespace-nowrap">
+                  action
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -124,24 +137,24 @@ export default function ScenariosPage() {
                 const goss = row?.payload?.lanes?.goss?.status || (row ? 'n/a' : 'idle')
                 return (
                   <tr key={item.id}>
-                    <th scope="row" className="font-mono text-[13px] font-medium">
+                    <th scope="row" className="whitespace-nowrap align-middle font-mono text-[13px] font-medium">
                       {item.id}
                     </th>
-                    <td>{expectedStopLabel(item)}</td>
-                    <td>{item.expectedEnd}</td>
-                    <td>
+                    <td className="whitespace-nowrap align-middle">{expectedStopLabel(item)}</td>
+                    <td className="align-middle">{item.expectedEnd}</td>
+                    <td className="align-middle">
                       <span className={tempest === 'idle' ? 'badge-neutral' : statusClass(tempest)}>{tempest}</span>
                     </td>
-                    <td>
+                    <td className="align-middle">
                       <span className={goss === 'idle' ? 'badge-neutral' : statusClass(goss)}>{goss}</span>
                     </td>
-                    <td>
+                    <td className="align-middle">
                       <span className={label === 'idle' ? 'badge-neutral' : statusClass(label)}>{label}</span>
                     </td>
-                    <td>
+                    <td className="whitespace-nowrap align-middle">
                       <button
                         type="button"
-                        className="btn-secondary btn-sm"
+                        className="btn-secondary btn-sm whitespace-nowrap"
                         disabled={busy}
                         onClick={() => void runOne(item.id)}
                         aria-label={`Run ${item.id} scenario`}

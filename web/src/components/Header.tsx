@@ -49,8 +49,11 @@ export default function Header() {
             dg
           </span>
           <span className="flex items-baseline gap-2">
-            <span className="font-serif text-lg leading-none">DBaaS Guard</span>
-            <span className="hidden font-mono text-[11px] text-fg-muted sm:inline">Tempest + goss</span>
+            <span className="whitespace-nowrap font-serif text-lg leading-none">
+              <span className="sm:hidden">Guard</span>
+              <span className="hidden sm:inline">IaaS DBaaS Guard</span>
+            </span>
+            <span className="hidden font-mono text-[11px] text-fg-muted lg:inline">Tempest + goss</span>
           </span>
         </Link>
 

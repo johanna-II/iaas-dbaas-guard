@@ -462,6 +462,10 @@ def run_cycle(
     network = request.network_type or engine.network_type
 
     if request.mode == "live":
+        if request.target == "gcp":
+            from guard.live.gcp import run_gcp_cycle
+
+            return run_gcp_cycle(request, engine.engine_id, engine.alias, network)
         from guard.live.docker import run_docker_cycle
 
         return run_docker_cycle(request, engine.engine_id, engine.alias, network)

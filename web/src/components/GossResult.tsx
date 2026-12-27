@@ -50,8 +50,8 @@ function CheckTable({
             </tr>
           </thead>
           <tbody>
-            {checks.map((item) => (
-              <tr key={item.id}>
+            {checks.map((item, index) => (
+              <tr key={`${item.id}-${index}`}>
                 <th scope="row" className="font-medium">
                   {item.title || item.id}
                 </th>
@@ -98,7 +98,7 @@ export default function GossResult({ result }: { result: RunPayload }) {
         </p>
         <p className="text-sm text-fg-secondary">
           {result.goss_note ||
-            'This web run is mock. Real goss over SSH is CLI Docker. Mock check results are evaluated from the engine spec against DBaaS and VM state.'}
+            'This web run is mock. Real goss over SSH is CLI Docker or CLI GCP live. Mock check results are evaluated from the engine spec against DBaaS and VM state.'}
         </p>
         {failed.length > 0 && (
           <p className="text-sm text-danger" role="alert">

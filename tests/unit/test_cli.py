@@ -52,6 +52,15 @@ def test_oci_rejected() -> None:
 
 
 @pytest.mark.unit
+def test_gcp_live_without_host(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GUARD_GCP_HOST", raising=False)
+    monkeypatch.setenv("GUARD_GCP_USER", "sample-user")
+    assert main(["run", "--mode", "live", "--target", "gcp"]) == 2
+    err = capsys.readouterr().out
+    assert "GUARD_GCP_HOST" in err or "RESULT: FAIL" in err
+
+
+@pytest.mark.unit
 def test_tempest_preflight(capsys: pytest.CaptureFixture[str]) -> None:
     code = main(["tempest-preflight"])
     payload = json.loads(capsys.readouterr().out)

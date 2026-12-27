@@ -1,1 +1,1 @@
-"""Live stand-in adapters. First release: Docker only."""
+"""Live adapters: Docker stand-in and GCP IaaS guest sample."""

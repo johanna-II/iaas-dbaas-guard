@@ -46,5 +46,10 @@ def test_live_requires_target() -> None:
 
 
 @pytest.mark.unit
+def test_gcp_live_target_ok() -> None:
+    validate_request_fields("postgres-public", "us", "db.small", "ok", None, "live", "gcp")
+
+
+@pytest.mark.unit
 def test_legacy_alias_ok() -> None:
     validate_request_fields("5633", "jp", "db.small", "ok", "PRIVATE", "mock", None)

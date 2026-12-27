@@ -12,7 +12,8 @@ LIVE_TEMPEST_NOTE = (
     "Live Tempest requires a reachable OpenStack cloud, a tempest binary, "
     "and OS_* credentials in the operator environment. This harness does "
     "not create an account or cloud resources. Docker live is a goss "
-    "stand-in, not an OpenStack control plane."
+    "stand-in, not an OpenStack control plane. GCP live is an existing "
+    "IaaS guest sample."
 )
 
 SKIP_TEMPEST_NOTE = (

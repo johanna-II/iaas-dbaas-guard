@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-26T14:40:00Z",
+  "generatedAt": "2026-12-27T06:20:00Z",
   "commit": "local",
-  "totalTests": 151,
+  "totalTests": 165,
   "layers": [
-    { "key": "unit", "label": "Unit", "path": "tests/unit", "count": 91 },
+    { "key": "unit", "label": "Unit", "path": "tests/unit", "count": 102 },
     { "key": "integration", "label": "Integration", "path": "tests/integration", "count": 32 },
     { "key": "contracts", "label": "Contracts", "path": "tests/contracts", "count": 8 },
     { "key": "performance", "label": "Performance", "path": "tests/performance", "count": 9 },
-    { "key": "security", "label": "Security", "path": "tests/security", "count": 10 },
-    { "key": "live", "label": "Docker live", "path": "tests/live", "count": 1 }
+    { "key": "security", "label": "Security", "path": "tests/security", "count": 12 },
+    { "key": "live", "label": "Live", "path": "tests/live", "count": 2 }
   ]
 }

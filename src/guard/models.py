@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
 Mode = Literal["mock", "live"]
-Target = Literal["docker", "oci"]
+Target = Literal["docker", "gcp", "oci"]
 NetworkType = Literal["PUBLIC", "PRIVATE"]
 
 

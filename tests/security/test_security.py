@@ -11,7 +11,16 @@ from mock_server.app import create_app
 from mock_server.store import Store
 
 ROOT = Path(__file__).resolve().parents[2]
-SKIP_DIRS = {".git", ".venv", "node_modules", ".next", "out", "__pycache__", ".mypy_cache", ".ruff_cache"}
+SKIP_DIRS = {
+    ".git",
+    ".venv",
+    "node_modules",
+    ".next",
+    "out",
+    "__pycache__",
+    ".mypy_cache",
+    ".ruff_cache",
+}
 
 
 def _iter_files() -> list[Path]:
@@ -33,7 +42,18 @@ def test_no_pem_files() -> None:
 def test_no_private_key_blocks() -> None:
     offenders = []
     for path in _iter_files():
-        if path.suffix.lower() not in {".py", ".md", ".yml", ".yaml", ".json", ".ts", ".tsx", ".env", ".txt", ".sh"}:
+        if path.suffix.lower() not in {
+            ".py",
+            ".md",
+            ".yml",
+            ".yaml",
+            ".json",
+            ".ts",
+            ".tsx",
+            ".env",
+            ".txt",
+            ".sh",
+        }:
             continue
         text = path.read_text(encoding="utf-8", errors="ignore")
         if path.name == "test_security.py":
@@ -51,7 +71,15 @@ def test_no_placeholder_github_token() -> None:
     for path in _iter_files():
         if path.name == "test_security.py":
             continue
-        if path.suffix.lower() not in {".py", ".md", ".yml", ".yaml", ".json", ".ts", ".sh"}:
+        if path.suffix.lower() not in {
+            ".py",
+            ".md",
+            ".yml",
+            ".yaml",
+            ".json",
+            ".ts",
+            ".sh",
+        }:
             continue
         assert needle not in path.read_text(encoding="utf-8", errors="ignore")
 
@@ -81,7 +109,11 @@ def test_path_traversal_instance_id(client=None) -> None:
 
 @pytest.mark.security
 def test_redact_keeps_logs_clean() -> None:
-    payload = {"password": "nope", "token": "abcd", "engine": "mysql-public"}  # pragma: allowlist secret
+    payload = {
+        "password": "nope",
+        "token": "abcd",
+        "engine": "mysql-public",
+    }  # pragma: allowlist secret
     cleaned = redact(payload)
     assert cleaned["password"] == "[redacted]"
     assert "nope" not in str(cleaned)
@@ -110,4 +142,37 @@ def test_no_oci_credentials_in_tree() -> None:
 def test_compose_does_not_embed_real_secrets() -> None:
     text = (ROOT / "live" / "docker-compose.yml").read_text(encoding="utf-8")
     assert "standin-local-only" in text
+    assert "BEGIN " not in text
+
+
+@pytest.mark.security
+def test_gcp_bootstrap_does_not_embed_secrets() -> None:
+    text = (ROOT / "live" / "gcp" / "bootstrap.sh").read_text(encoding="utf-8")
+    spec = (ROOT / "specs" / "goss" / "gcp-postgres.yaml").read_text(encoding="utf-8")
+    include = (ROOT / "specs" / "goss" / "gcp-include.yaml").read_text(encoding="utf-8")
+    assert "DBAAS_PASSWORD" in text
+    assert "BEGIN " not in text
+    assert "BEGIN " not in spec
+    assert "BEGIN " not in include
+    assert "GUARD_GCP_HOST" not in spec
+    assert "GUARD_GCP_HOST" not in include
+    ssh_user = os.environ.get("GUARD_GCP_USER", "")
+    assert not ssh_user or ssh_user not in spec
+    assert "34." not in spec
+    assert "127.0.0.1:18080" not in spec
+
+
+@pytest.mark.security
+def test_live_sample_redacts_ssh_target() -> None:
+    text = (ROOT / "web" / "public" / "live-sample.json").read_text(encoding="utf-8")
+    assert "Failed: 0" in text
+    assert "Count: 46" in text
+    assert "iaas-guest-sample" in text
+    assert "goss-cli" in text
+    assert "127.0.0.1" in text
+    assert "34." not in text
+    ssh_user = os.environ.get("GUARD_GCP_USER", "")
+    assert not ssh_user or (ssh_user + "@") not in text
+    assert "instance-template" not in text
+    assert "20261227" not in text
     assert "BEGIN " not in text

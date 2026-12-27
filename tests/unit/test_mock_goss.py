@@ -43,4 +43,4 @@ def test_goss_fail_names_ready_check() -> None:
     assert failed == ["mysql-ping"]
     assert "mysql-ping" in payload["output"]
     summary = parse_goss_output(payload["output"])
-    assert summary.failed_ids == ("mysql-ping",)
+    assert summary.failed_ids == ("Command:mysql-ping:exit-status",)

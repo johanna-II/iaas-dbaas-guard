@@ -1,4 +1,4 @@
-"""SSH helpers for the Docker live stand-in."""
+"""SSH helpers for live stand-in and GCP guest checks."""
 
 from __future__ import annotations
 
@@ -36,8 +36,16 @@ def connect(
     return client
 
 
-def run_command(client: paramiko.SSHClient, command: str, timeout: float = 60.0) -> tuple[int, str, str]:
-    _stdin, stdout, stderr = client.exec_command(command, timeout=timeout)
+def run_command(
+    client: paramiko.SSHClient,
+    command: str,
+    timeout: float = 60.0,
+    stdin_text: str | None = None,
+) -> tuple[int, str, str]:
+    stdin, stdout, stderr = client.exec_command(command, timeout=timeout)
+    if stdin_text is not None:
+        stdin.write(stdin_text)
+        stdin.channel.shutdown_write()
     out = strip_ansi(stdout.read().decode("utf-8", errors="replace"))
     err = strip_ansi(stderr.read().decode("utf-8", errors="replace"))
     code = stdout.channel.recv_exit_status()

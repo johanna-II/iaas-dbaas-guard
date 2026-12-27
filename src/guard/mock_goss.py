@@ -18,7 +18,7 @@ SPEC_DIR = ROOT / "specs" / "goss"
 
 MOCK_GOSS_NOTE = (
     "This web run is mock. Mock mode does not open SSH and does not run the goss binary. "
-    "Real goss over SSH is CLI Docker. Check results are evaluated from the engine spec "
+    "Real goss over SSH is CLI Docker or CLI GCP live. Check results are evaluated from the engine spec "
     "against mock DBaaS and VM state."
 )
 

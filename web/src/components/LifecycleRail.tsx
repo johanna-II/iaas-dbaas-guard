@@ -15,12 +15,18 @@ export default function LifecycleRail({
 }) {
   return (
     <section className="panel" aria-labelledby="rail-heading" aria-busy={busy}>
-      <div className="panel-header">
+      <div className="panel-header flex-wrap">
         <h2 id="rail-heading" className="text-lg">
           Lifecycle rail
         </h2>
-        <span className="font-mono text-[11px] text-fg-muted">tempest-api → create-dbaas → wait-stable → find-vm → goss-validate → cleanup</span>
+        <span className="max-w-full font-mono text-[11px] text-fg-muted">
+          tempest-api → create-dbaas → wait-stable → find-vm → goss-validate → cleanup
+        </span>
       </div>
+      <p className="border-b border-line px-4 py-3 text-sm text-fg-secondary">
+        Tempest runs first. The guest is checked only after DBaaS is STABLE and the dependent VM is found. Cleanup always
+        runs.
+      </p>
       <ol className="grid gap-px bg-line sm:grid-cols-2 xl:grid-cols-6">
         {LIFECYCLE_STEPS.map((item, index) => {
           const step = stepFor(result, item.name)
@@ -36,11 +42,13 @@ export default function LifecycleRail({
               <dl className="mt-3 space-y-1 text-sm">
                 <div>
                   <dt className="text-fg-muted">expected</dt>
-                  <dd className="font-mono text-[13px]">{step?.expected || item.expected}</dd>
+                  <dd className="font-mono text-[13px] [overflow-wrap:anywhere]">{step?.expected || item.expected}</dd>
                 </div>
                 <div>
                   <dt className="text-fg-muted">actual</dt>
-                  <dd className="font-mono text-[13px]">{busy ? 'running' : step?.actual || step?.detail || '—'}</dd>
+                  <dd className="font-mono text-[13px] [overflow-wrap:anywhere]">
+                    {busy ? 'running' : step?.actual || step?.detail || '—'}
+                  </dd>
                 </div>
               </dl>
             </li>

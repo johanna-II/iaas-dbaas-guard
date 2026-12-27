@@ -35,9 +35,9 @@ python -m guard tempest-preflight
 
 Preflight reports readiness only. It does not start Tempest and does not create resources.
 
-If this machine has no OpenStack cloud, keep using mock. Docker live is a goss stand-in, not an OpenStack control plane, so the Tempest lane is skipped there.
+If this machine has no OpenStack cloud, keep using mock. Docker live is a goss stand-in, not an OpenStack control plane, so the Tempest lane is skipped there. GCP live is an existing IaaS guest sample, so the Tempest lane is skipped there as well.
 
-This repository does not create an OCI account or cloud resources.
+This repository does not create an OCI account or cloud resources. GCP live uses a VM the operator already created.
 
 ## Bounded catalog
 
