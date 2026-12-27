@@ -2,20 +2,15 @@
 
 ## Supported Versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
-
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+Security fixes are provided for the latest version on the `main` branch and the current public deployment.
 
 ## Reporting a Vulnerability
 
-Use this section to tell people how to report a vulnerability.
+Please report suspected vulnerabilities privately:
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+- If the repository's **Security** tab shows **Report a vulnerability**, use that option to send a private report to the maintainer.
+- Otherwise, contact the maintainer through [LinkedIn](https://linkedin.com/in/doeun-jane-kim) and request a private channel for sharing details.
+
+Do not include credentials, private keys, or sensitive infrastructure details in public issues or pull requests.
+
+Include the affected component, steps to reproduce the issue, and its potential impact. The maintainer will review the report and follow up through the same private channel.
