@@ -109,4 +109,4 @@ kernel-param:
   kernel.ostype:
     value: Linux
 gossfile:
-  /tmp/guard-goss-include.yaml: {}
+  __GUARD_INCLUDE__: {}

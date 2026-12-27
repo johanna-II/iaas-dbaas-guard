@@ -161,6 +161,8 @@ def test_gcp_cycle_mocked(
     def fake_connect(*_args: object, **_kwargs: object) -> _FakeClient:
         return _FakeClient()
 
+    commands: list[str] = []
+
     def fake_run(
         _client: object,
         command: str,
@@ -168,11 +170,18 @@ def test_gcp_cycle_mocked(
         stdin_text: str | None = None,
     ) -> tuple[int, str, str]:
         del timeout
+        commands.append(command)
         if command == "hostname":
             return 0, "gcp-guest\n", ""
+        if command == "umask 077; mktemp -d":
+            return 0, "/private-test/run\n", ""
+        if command == "umask 077; cat > /private-test/run/goss.yaml":
+            assert stdin_text is not None
+            assert "/private-test/run/goss-include.yaml: {}" in stdin_text
+            assert "__GUARD_INCLUDE__" not in stdin_text
         if 'printf %s "$HOME"' in command:
             return 0, "/home/sample-user", ""
-        if "guard-bootstrap.sh" in command and "sudo bash" in command:
+        if "/private-test/run/bootstrap.sh" in command and "sudo bash" in command:
             return 0, "bootstrap-ok\n", ""
         if command.startswith("pg_isready"):
             return 0, "127.0.0.1:5432 - accepting connections\n", ""
@@ -204,6 +213,8 @@ def test_gcp_cycle_mocked(
     monkeypatch.setattr(gcp_mod, "connect", fake_connect)
     monkeypatch.setattr(gcp_mod, "run_command", fake_run)
     result = run_gcp_cycle(_request(), "postgres-public", "5633", "PUBLIC")
+    assert any("rm -rf -- /private-test/run" in command for command in commands)
+    assert not any("/tmp/guard-" in command for command in commands)
     if baseline_fails:
         assert not result.ok
         assert result.goss_failed == 1

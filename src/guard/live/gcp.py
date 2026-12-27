@@ -6,6 +6,7 @@ import os
 import re
 import secrets
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 from guard.exceptions import GossError, GuardError, LiveUnavailable
@@ -22,13 +23,42 @@ SPEC_PATH = ROOT / "specs" / "goss" / "gcp-postgres.yaml"
 INCLUDE_PATH = ROOT / "specs" / "goss" / "gcp-include.yaml"
 SPEC_REL_GCP = "specs/goss/gcp-postgres.yaml"
 ENV_NAME = ".guard-live.env"
-REMOTE_SPEC = "/tmp/guard-goss.yaml"
-REMOTE_INCLUDE = "/tmp/guard-goss-include.yaml"
-REMOTE_BOOTSTRAP = "/tmp/guard-bootstrap.sh"
-REMOTE_ADD = "/tmp/guard-goss-add.yaml"
-REMOTE_AUTO = "/tmp/guard-goss-auto.yaml"
-REMOTE_SERVE_PID = "/tmp/guard-goss-serve.pid"
-REMOTE_SERVE_LOG = "/tmp/guard-goss-serve.log"
+INCLUDE_PLACEHOLDER = "__GUARD_INCLUDE__"
+
+
+@dataclass(frozen=True)
+class _RemotePaths:
+    directory: str
+
+    @property
+    def spec(self) -> str:
+        return f"{self.directory}/goss.yaml"
+
+    @property
+    def include(self) -> str:
+        return f"{self.directory}/goss-include.yaml"
+
+    @property
+    def bootstrap(self) -> str:
+        return f"{self.directory}/bootstrap.sh"
+
+    @property
+    def add(self) -> str:
+        return f"{self.directory}/goss-add.yaml"
+
+    @property
+    def auto(self) -> str:
+        return f"{self.directory}/goss-auto.yaml"
+
+    @property
+    def serve_pid(self) -> str:
+        return f"{self.directory}/goss-serve.pid"
+
+    @property
+    def serve_log(self) -> str:
+        return f"{self.directory}/goss-serve.log"
+
+
 SERVE_ADDR = "127.0.0.1:18080"
 
 GCP_LIVE_NOTE = (
@@ -61,52 +91,54 @@ DEPENDENCY_CHECKS = {
     ("File", "/usr/bin/psql"),
 }
 
-GOSS_CLI = f"""
-set -euo pipefail
-stop_serve() {{
-  if [[ -f {REMOTE_SERVE_PID} ]]; then
-    kill "$(cat {REMOTE_SERVE_PID})" >/dev/null 2>&1 || true
-    rm -f {REMOTE_SERVE_PID}
-  fi
-}}
-trap stop_serve EXIT
-render_out="$(goss -g {REMOTE_SPEC} render)"
-printf '%s\\n' "$render_out" | grep -q 'postgresql:'
-printf '%s\\n' "$render_out" | grep -q '/usr/bin/psql:'
-rm -f {REMOTE_ADD} {REMOTE_AUTO}
-goss -g {REMOTE_ADD} add package curl >/dev/null
-goss -g {REMOTE_ADD} validate -f silent
-goss -g {REMOTE_AUTO} autoadd user postgres >/dev/null
-goss -g {REMOTE_AUTO} validate -f silent
-set -a
-. "$HOME/{ENV_NAME}"
-set +a
-nohup goss -g {REMOTE_SPEC} serve -l {SERVE_ADDR} >{REMOTE_SERVE_LOG} 2>&1 &
-echo $! > {REMOTE_SERVE_PID}
-for _ in $(seq 1 20); do
-  if ss -lnt | grep -q '{SERVE_ADDR}'; then
-    break
-  fi
-  sleep 0.2
-done
-ss -lnt | grep -q '{SERVE_ADDR}'
-if ss -lnt | grep -E '0\\.0\\.0\\.0:18080|\\[::\\]:18080|\\*:18080' >/dev/null; then
-  echo "goss serve bound beyond localhost" >&2
-  exit 1
-fi
-code="$(curl -sS -o /dev/null -w '%{{http_code}}' http://{SERVE_ADDR}/healthz)"
-if [[ "$code" != "200" ]]; then
-  echo "goss serve healthz returned $code" >&2
-  exit 1
-fi
-stop_serve
-sleep 0.2
-if ss -lnt | grep -q ':18080'; then
-  echo "goss serve stayed up after stop" >&2
-  exit 1
-fi
-echo goss-cli-ok
-""".strip()
+
+def _goss_cli(paths: _RemotePaths) -> str:
+    return f"""
+    set -euo pipefail
+    stop_serve() {{
+      if [[ -f {paths.serve_pid} ]]; then
+        kill "$(cat {paths.serve_pid})" >/dev/null 2>&1 || true
+        rm -f {paths.serve_pid}
+      fi
+    }}
+    trap stop_serve EXIT
+    render_out="$(goss -g {paths.spec} render)"
+    printf '%s\\n' "$render_out" | grep -q 'postgresql:'
+    printf '%s\\n' "$render_out" | grep -q '/usr/bin/psql:'
+    rm -f {paths.add} {paths.auto}
+    goss -g {paths.add} add package curl >/dev/null
+    goss -g {paths.add} validate -f silent
+    goss -g {paths.auto} autoadd user postgres >/dev/null
+    goss -g {paths.auto} validate -f silent
+    set -a
+    . "$HOME/{ENV_NAME}"
+    set +a
+    nohup goss -g {paths.spec} serve -l {SERVE_ADDR} >{paths.serve_log} 2>&1 &
+    echo $! > {paths.serve_pid}
+    for _ in $(seq 1 20); do
+      if ss -lnt | grep -q '{SERVE_ADDR}'; then
+        break
+      fi
+      sleep 0.2
+    done
+    ss -lnt | grep -q '{SERVE_ADDR}'
+    if ss -lnt | grep -E '0\\.0\\.0\\.0:18080|\\[::\\]:18080|\\*:18080' >/dev/null; then
+      echo "goss serve bound beyond localhost" >&2
+      exit 1
+    fi
+    code="$(curl -sS -o /dev/null -w '%{{http_code}}' http://{SERVE_ADDR}/healthz)"
+    if [[ "$code" != "200" ]]; then
+      echo "goss serve healthz returned $code" >&2
+      exit 1
+    fi
+    stop_serve
+    sleep 0.2
+    if ss -lnt | grep -q ':18080'; then
+      echo "goss serve stayed up after stop" >&2
+      exit 1
+    fi
+    echo goss-cli-ok
+    """.strip()
 
 
 BASELINE_CHECKS = {
@@ -239,6 +271,7 @@ def run_gcp_cycle(
     result.dbaas_name = "localhost-postgres"
     timeout_s = max(request.timeout_s, 180.0)
     client = None
+    paths: _RemotePaths | None = None
     try:
         started = time.perf_counter()
         client = connect(host, port, user, key_path, timeout=20)
@@ -279,10 +312,22 @@ def run_gcp_cycle(
         home = home.strip()
         if code != 0 or not HOME_OK.fullmatch(home):
             raise LiveUnavailable(err or "could not resolve remote HOME")
+        code, temp_dir, err = run_command(client, "umask 077; mktemp -d", timeout=20)
+        temp_dir = temp_dir.strip()
+        if (
+            code != 0
+            or not re.fullmatch(r"/[A-Za-z0-9._/-]+", temp_dir)
+            or temp_dir == "/"
+        ):
+            raise LiveUnavailable(
+                err or "could not create a private remote temporary directory"
+            )
+        paths = _RemotePaths(temp_dir)
+
         script = BOOTSTRAP.read_text(encoding="utf-8").replace("\r\n", "\n")
         code, _out, err = run_command(
             client,
-            f"cat > {REMOTE_BOOTSTRAP} && chmod 700 {REMOTE_BOOTSTRAP}",
+            f"umask 077; cat > {paths.bootstrap} && chmod 700 {paths.bootstrap}",
             timeout=20,
             stdin_text=script,
         )
@@ -291,7 +336,7 @@ def run_gcp_cycle(
         # sudo resets HOME; source the login user's env file by absolute path.
         boot_cmd = (
             "sudo bash -lc "
-            f"'set -a; . {home}/{ENV_NAME}; set +a; bash {REMOTE_BOOTSTRAP}'"
+            f"'set -a; . {home}/{ENV_NAME}; set +a; bash {paths.bootstrap}'"
         )
         code, out, err = run_command(client, boot_cmd, timeout=max(timeout_s, 300.0))
         combined = (out + "\n" + err).strip()
@@ -328,11 +373,15 @@ def run_gcp_cycle(
         )
 
         started = time.perf_counter()
-        spec_text = SPEC_PATH.read_text(encoding="utf-8").replace("\r\n", "\n")
+        spec_text = (
+            SPEC_PATH.read_text(encoding="utf-8")
+            .replace("\r\n", "\n")
+            .replace(INCLUDE_PLACEHOLDER, paths.include)
+        )
         include_text = INCLUDE_PATH.read_text(encoding="utf-8").replace("\r\n", "\n")
         code, _out, err = run_command(
             client,
-            f"cat > {REMOTE_INCLUDE}",
+            f"umask 077; cat > {paths.include}",
             timeout=20,
             stdin_text=include_text,
         )
@@ -340,7 +389,7 @@ def run_gcp_cycle(
             raise GuardError(f"failed to copy goss include: {err}")
         code, _out, err = run_command(
             client,
-            f"cat > {REMOTE_SPEC}",
+            f"umask 077; cat > {paths.spec}",
             timeout=20,
             stdin_text=spec_text,
         )
@@ -350,7 +399,7 @@ def run_gcp_cycle(
             client,
             (
                 f'set -a; . "$HOME/{ENV_NAME}"; set +a; '
-                f"goss -g {REMOTE_SPEC} validate -f documentation"
+                f"goss -g {paths.spec} validate -f documentation"
             ),
             timeout=60,
         )
@@ -408,7 +457,7 @@ def run_gcp_cycle(
 
         started = time.perf_counter()
         code, out, err = run_command(
-            client, "bash -s", timeout=60, stdin_text=GOSS_CLI + "\n"
+            client, "bash -s", timeout=60, stdin_text=_goss_cli(paths) + "\n"
         )
         combined = (out + "\n" + err).strip()
         if code != 0 or "goss-cli-ok" not in out:
@@ -432,20 +481,20 @@ def run_gcp_cycle(
         detail = "temp files removed; VM left running"
         if client is not None:
             try:
-                code, _out, err = run_command(
-                    client,
-                    (
-                        f"if [ -f {REMOTE_SERVE_PID} ]; then "
-                        f'kill "$(cat {REMOTE_SERVE_PID})" >/dev/null 2>&1 || true; '
-                        f"fi; "
-                        f"rm -f {REMOTE_SPEC} {REMOTE_INCLUDE} {REMOTE_BOOTSTRAP} "
-                        f"{REMOTE_ADD} {REMOTE_AUTO} {REMOTE_SERVE_PID} {REMOTE_SERVE_LOG}"
-                    ),
-                    timeout=20,
-                )
-                if code != 0:
-                    cleaned = False
-                    detail = err or "failed to remove temp files"
+                if paths is not None:
+                    code, _out, err = run_command(
+                        client,
+                        (
+                            f"if [ -f {paths.serve_pid} ]; then "
+                            f'kill "$(cat {paths.serve_pid})" >/dev/null 2>&1 || true; '
+                            f"fi; "
+                            f"rm -rf -- {paths.directory}"
+                        ),
+                        timeout=20,
+                    )
+                    if code != 0:
+                        cleaned = False
+                        detail = err or "failed to remove temp files"
             except GuardError as exc:
                 cleaned = False
                 detail = str(exc)

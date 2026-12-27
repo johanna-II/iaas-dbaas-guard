@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -38,8 +39,12 @@ def docker_available() -> bool:
     return probe.returncode == 0
 
 
-def _run(args: list[str], cwd: Path | None = None, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(args, cwd=cwd, env=env, capture_output=True, text=True, check=False)
+def _run(
+    args: list[str], cwd: Path | None = None, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        args, cwd=cwd, env=env, capture_output=True, text=True, check=False
+    )
 
 
 def _compose(args: list[str], env: dict[str, str]) -> subprocess.CompletedProcess[str]:
@@ -66,21 +71,43 @@ def _generate_keypair(directory: Path) -> Path:
     return key_path
 
 
-def _wait_ssh(host: str, port: int, user: str, key_path: Path, timeout_s: float) -> None:
+def _docker_host_key(env: dict[str, str]) -> str:
+    result = _compose(
+        ["exec", "-T", "vm", "cat", "/etc/ssh/ssh_host_ed25519_key.pub"], env
+    )
+    key = result.stdout.strip()
+    if result.returncode != 0 or not key:
+        raise GuardError("could not read the Docker VM SSH host key")
+    return key
+
+
+def _wait_ssh(
+    host: str,
+    port: int,
+    user: str,
+    key_path: Path,
+    timeout_s: float,
+    env: dict[str, str],
+) -> str:
     deadline = time.monotonic() + timeout_s
     last_error = "not attempted"
     while time.monotonic() < deadline:
         try:
-            client = connect(host, port, user, key_path, timeout=5)
+            host_key = _docker_host_key(env)
+            client = connect(
+                host, port, user, key_path, timeout=5, trusted_host_key=host_key
+            )
             client.close()
-            return
+            return host_key
         except GuardError as exc:
             last_error = str(exc)
             time.sleep(1)
     raise LiveUnavailable(f"sshd stand-in did not become ready: {last_error}")
 
 
-def run_docker_cycle(request: RunRequest, engine_id: str, alias: str, network: str) -> RunResult:
+def run_docker_cycle(
+    request: RunRequest, engine_id: str, alias: str, network: str
+) -> RunResult:
     result = RunResult(
         ok=False,
         mode="live",
@@ -158,25 +185,55 @@ def run_docker_cycle(request: RunRequest, engine_id: str, alias: str, network: s
         result.goss_spec = f"specs/goss/{spec_name}"
         result.goss_mode = "live"
         result.family = family
-        result.steps.append(Step(name="wait-stable", status="ok", detail="compose services healthy"))
+        result.steps.append(
+            Step(name="wait-stable", status="ok", detail="compose services healthy")
+        )
 
         user = os.environ.get("GUARD_SSH_USER", "guard")
         port = int(os.environ.get("GUARD_SSH_PORT", "2222"))
-        _wait_ssh("127.0.0.1", port, user, key_path, timeout_s=max(request.timeout_s, 60))
-        result.steps.append(Step(name="ssh", status="ok", detail=f"guard@127.0.0.1:{port}"))
+        host_key = _wait_ssh(
+            "127.0.0.1",
+            port,
+            user,
+            key_path,
+            timeout_s=max(request.timeout_s, 60),
+            env=env,
+        )
+        result.steps.append(
+            Step(name="ssh", status="ok", detail=f"guard@127.0.0.1:{port}")
+        )
 
-        client = connect("127.0.0.1", port, user, key_path, timeout=20)
+        client = connect(
+            "127.0.0.1", port, user, key_path, timeout=20, trusted_host_key=host_key
+        )
+        temp_dir = ""
         try:
             spec_src = SPEC_DIR / spec_name
             spec_text = spec_src.read_text(encoding="utf-8")
+            code, created, err = run_command(client, "umask 077; mktemp -d", timeout=20)
+            created = created.strip()
+            if (
+                code != 0
+                or not re.fullmatch(r"/[A-Za-z0-9._/-]+", created)
+                or created == "/"
+            ):
+                raise GuardError(
+                    err or "could not create a private remote temporary directory"
+                )
+            temp_dir = created
+            remote_spec = f"{temp_dir}/goss.yaml"
             # Write spec on the VM via stdin to avoid scp dependency on Windows.
-            put = f"cat > /tmp/goss.yaml << 'EOF'\n{spec_text}\nEOF"
-            code, _out, err = run_command(client, put, timeout=20)
+            code, _out, err = run_command(
+                client,
+                f"umask 077; cat > {remote_spec}",
+                timeout=20,
+                stdin_text=spec_text,
+            )
             if code != 0:
                 raise GuardError(f"failed to copy goss spec: {err}")
             code, out, err = run_command(
                 client,
-                "set -a; [ -f /etc/environment ] && . /etc/environment; set +a; goss -g /tmp/goss.yaml validate -f documentation",
+                f"set -a; [ -f /etc/environment ] && . /etc/environment; set +a; goss -g {remote_spec} validate -f documentation",
                 timeout=60,
             )
             combined = (out + "\n" + err).strip()
@@ -194,17 +251,32 @@ def run_docker_cycle(request: RunRequest, engine_id: str, alias: str, network: s
                     "expected": item.expected,
                     "actual": item.actual,
                     "status": item.status,
-                    "kind": "harness" if item.id in {"tcp:2222", "sshd"} else "dependency",
+                    "kind": "harness"
+                    if item.id in {"tcp:2222", "sshd"}
+                    else "dependency",
                 }
                 for item in summary.checks
             ]
             if summary.failed or code != 0:
                 failed = ", ".join(summary.failed_ids)
-                raise GossError(f"goss Failed: {summary.failed}" + (f" ({failed})" if failed else ""))
-            result.steps.append(Step(name="goss-validate", status="ok", detail="Failed: 0"))
+                raise GossError(
+                    f"goss Failed: {summary.failed}"
+                    + (f" ({failed})" if failed else "")
+                )
+            result.steps.append(
+                Step(name="goss-validate", status="ok", detail="Failed: 0")
+            )
             result.ok = True
         finally:
-            client.close()
+            try:
+                if temp_dir:
+                    code, _out, err = run_command(
+                        client, f"rm -rf -- {temp_dir}", timeout=20
+                    )
+                    if code != 0:
+                        raise GuardError(err or "failed to remove temp files")
+            finally:
+                client.close()
         return result
     except Exception as exc:  # noqa: BLE001
         result.error = str(exc)

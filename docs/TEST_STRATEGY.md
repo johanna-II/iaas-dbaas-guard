@@ -86,7 +86,7 @@ Default pull-request CI is mock pytest plus frontend type-check/lint/build.
 
 The inventory is a snapshot of collected cases. It does not record pass/fail, coverage, or the latest GitHub Actions conclusion.
 
-Current snapshot after local collect on this tree: 102 unit, 32 integration, 8 contracts, 9 performance, 12 security, 2 live, **165** total.
+Current snapshot after local collect on this tree: 104 unit, 32 integration, 8 contracts, 9 performance, 12 security, 2 live, **167** total.
 
 ## Known gaps
 

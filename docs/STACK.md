@@ -29,7 +29,7 @@ Versions below come from lockfiles unless noted. `requirements.txt` uses lower b
 | Local mock API | Flask | 3.1.3 (`poetry.lock`) |
 | CORS on Flask | flask-cors | 6.0.5 (`poetry.lock`) |
 | Catalogs and goss specs | PyYAML | 6.0.5 (`poetry.lock`) |
-| Docker / GCP live SSH | paramiko | 3.5.1 (`poetry.lock`) |
+| Docker / GCP live SSH | paramiko | 5.1.0 (`poetry.lock`) |
 | Web UI | Next.js | 16.5.3 (`web/package-lock.json`; `package.json` `^16.1.1`) |
 | Web UI | React / react-dom | 19.3.1 (`web/package-lock.json`) |
 | Web UI | TypeScript | 6.0.3 (`web/package-lock.json`) |
@@ -44,7 +44,7 @@ Versions below come from lockfiles unless noted. `requirements.txt` uses lower b
 
 | Tool | Version | Where it runs |
 |------|---------|----------------|
-| pytest | 8.4.2 (`poetry.lock`) | CI `ci.yml`; local |
+| pytest | 9.2.0 (`poetry.lock`) | CI `ci.yml`; local |
 | pytest-cov | 6.3.0 | CI coverage gate `>= 80` |
 | pytest-timeout | 2.4.0 | Per-test timeout 60s (live smoke 300s) |
 | ruff | 0.17.8 | CI `ruff check src tests` |

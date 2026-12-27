@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import paramiko
@@ -16,10 +17,32 @@ def connect(
     username: str,
     key_path: Path,
     timeout: float = 20.0,
+    *,
+    trusted_host_key: str | None = None,
 ) -> paramiko.SSHClient:
     client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     try:
+        client.set_missing_host_key_policy(paramiko.RejectPolicy())
+        if trusted_host_key is not None:
+            parts = trusted_host_key.split()
+            if len(parts) < 2:
+                raise GuardError("invalid SSH host key")
+            name = host if port == 22 else f"[{host}]:{port}"
+            entry = paramiko.hostkeys.HostKeyEntry.from_line(
+                f"{name} {parts[0]} {parts[1]}"
+            )
+            if entry is None or entry.key is None:
+                raise GuardError("invalid SSH host key")
+            client.get_host_keys().add(name, entry.key.get_name(), entry.key)
+        else:
+            custom = os.environ.get("GUARD_SSH_KNOWN_HOSTS", "").strip()
+            if custom:
+                client.load_system_host_keys(str(Path(custom).expanduser()))
+            else:
+                client.load_system_host_keys()
+                google_hosts = Path.home() / ".ssh" / "google_compute_known_hosts"
+                if google_hosts.is_file():
+                    client.load_system_host_keys(str(google_hosts))
         client.connect(
             hostname=host,
             port=port,
@@ -32,6 +55,12 @@ def connect(
             look_for_keys=False,
         )
     except Exception as exc:  # noqa: BLE001
+        client.close()
+        if "not found in known_hosts" in str(exc):
+            raise GuardError(
+                "ssh connect failed: unknown SSH host key. Verify the server fingerprint "
+                "and add it to ~/.ssh/known_hosts or GUARD_SSH_KNOWN_HOSTS."
+            ) from exc
         raise GuardError(f"ssh connect failed: {exc}") from exc
     return client
 

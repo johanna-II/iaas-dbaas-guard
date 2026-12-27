@@ -40,7 +40,7 @@ services:
       GUARD_SSH_PUBLIC_KEY: ${GUARD_SSH_PUBLIC_KEY:-}
       DBAAS_PASSWORD: ${GUARD_DB_PASSWORD:-standin-local-only}
     ports:
-      - "2222:2222"
+      - "127.0.0.1:2222:2222"
     networks: [standin]
 
 networks:
